@@ -12,6 +12,7 @@ suspend fun main() = Korge(
     backgroundColor = Colors["#1e4a7a"],
     displayMode = KorgeDisplayMode.NO_SCALE,
 ) {
+    PointerInput.install(this)
     val assets = Assets.load()
     assets.context = coroutineContext
     App(this, assets).showMenu()
@@ -24,6 +25,7 @@ class App(val stage: Stage, val assets: Assets) {
 
     fun showMenu() {
         current?.removeFromParent()
+        PointerInput.gestureTarget = null
         current = MenuScreen(this).addTo(stage)
     }
 

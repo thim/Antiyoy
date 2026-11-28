@@ -1,14 +1,27 @@
 <!doctype html>
-<html lang="en">
+<html lang="pt-BR">
 <head>
 	<meta charset="utf-8">
 	<meta name="format-detection" content="telephone=no">
 	<meta name="msapplication-tap-highlight" content="no">
-	<meta name="viewport" content="initial-scale=1, maximum-scale=1, user-scalable=0, width=device-width, viewport-fit=cover">
+	<meta name="viewport" content="initial-scale=1, maximum-scale=1, user-scalable=0, width=device-width">
 	<link rel="apple-touch-icon" href="appicon.png" />
 	<link rel="icon" href="favicon.ico" />
 	<title>Antiyoy</title>
-	<style type="text/css">html, body { touch-action: auto; position: fixed; } html, body, canvas { -webkit-tap-highlight-color: rgba(0,0,0,0); touch-action: none; } </style>
+	<meta name="theme-color" content="#173f5f">
+	<meta name="mobile-web-app-capable" content="yes">
+	<meta name="apple-mobile-web-app-capable" content="yes">
+	<style type="text/css">html, body { position: fixed; inset: 0; overflow: hidden; overscroll-behavior: none; background: #1e4a7a; } html, body, canvas { -webkit-tap-highlight-color: rgba(0,0,0,0); touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; } </style>
+	<script>
+	// Keep the browser from zooming or scrolling the page: the game handles pinch and drag itself.
+	(function () {
+		var block = function (e) { if (e.cancelable) e.preventDefault(); };
+		document.addEventListener('gesturestart', block, { passive: false });
+		document.addEventListener('gesturechange', block, { passive: false });
+		document.addEventListener('dblclick', block, { passive: false });
+		document.addEventListener('touchmove', function (e) { if (e.touches.length > 1 || e.target.tagName === 'CANVAS') block(e); }, { passive: false });
+	})();
+	</script>
 	<!-- custom-html-head.template.html -->
 
 </head>

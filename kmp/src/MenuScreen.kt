@@ -15,7 +15,7 @@ class MenuScreen(private val app: App) : Container() {
         removeChildren()
         val assets = app.assets
         val font = assets.font
-        val ui = (minOf(w, h) / 720.0).coerceIn(0.55, 1.6)
+        val ui = uiScale(w, h)
 
         image(assets.background) { size(Size(w, h)) }
         solidRect(w, h, RGBA(0, 0, 0, 0x50))
@@ -63,6 +63,6 @@ class MenuScreen(private val app: App) : Container() {
             xy((w - bw) / 2, y)
             onTap { app.startGame(s) }
         }
-        text(Str.HINT, minOf(20 * ui, h * 0.022), RGBA(255, 255, 255, 0xB0), font, TextAlignment.MIDDLE_CENTER) { xy(w / 2, h - h * 0.025) }
+        text(Str.HINT, minOf(20 * ui, h * 0.022, w * 0.9 / 30), RGBA(255, 255, 255, 0xB0), font, TextAlignment.MIDDLE_CENTER) { xy(w / 2, h - h * 0.025) }
     }
 }

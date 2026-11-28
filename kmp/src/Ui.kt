@@ -1,7 +1,6 @@
 import korlibs.image.bitmap.*
 import korlibs.image.color.*
 import korlibs.image.text.*
-import korlibs.korge.input.*
 import korlibs.korge.view.*
 import korlibs.math.geom.*
 
@@ -30,7 +29,7 @@ object Str {
     const val END_TURN = "Fim"
     const val SOUND_ON = "Som: sim"
     const val SOUND_OFF = "Som: não"
-    const val HINT = "Arraste para mover o mapa, role ou use +/- para zoom"
+    const val HINT = "Arraste para mover o mapa · pinça, roda ou +/− para zoom"
 }
 
 /** Simple rounded button with optional icon and label. */
@@ -42,7 +41,15 @@ class UiButton(
     icon: BmpSlice? = null,
     textSize: Double = 18.0,
     val bg: RGBA = RGBA(0x30, 0x30, 0x38, 0xE0),
-) : Container() {
+) : Container(), Tappable {
+    override val view: View get() = this
+    override var priority = 0
+    private var handler: () -> Unit = {}
+
+    override fun onTap() {
+        if (enabled) handler()
+    }
+
     private val back = roundRect(Size(w, h), RectCorners(h * 0.18), fill = bg)
     private val border = roundRect(Size(w, h), RectCorners(h * 0.18), fill = Colors.TRANSPARENT, stroke = Colors.WHITE, strokeThickness = 3.0).also { it.visible = false }
     private val iconView: Image? = icon?.let {
@@ -75,8 +82,11 @@ class UiButton(
             border.visible = value
         }
 
-    fun onTap(block: () -> Unit): UiButton {
-        onClick { if (enabled) block() }
+    /** Registers the tap handler with [PointerInput] (works the same for touch and mouse). */
+    fun onTap(priority: Int = 0, block: () -> Unit): UiButton {
+        this.priority = priority
+        handler = block
+        PointerInput.register(this)
         return this
     }
 }

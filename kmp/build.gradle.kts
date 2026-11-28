@@ -21,12 +21,19 @@ dependencies {
     add("commonMainApi", project(":core"))
 }
 
-// The KorGE Wasm distribution ships without an HTML page; reuse the JS one (it loads antiyoy.js either way).
+// Our own index.html (mobile meta tags, no browser zoom) for every web distribution.
+// The KorGE Wasm distribution ships without one at all; the page loads antiyoy.js either way.
 afterEvaluate {
-    tasks.findByName("wasmJsBrowserDistribution")?.doLast {
-        copy {
-            from(file("web"))
-            into(layout.buildDirectory.dir("dist/wasmJs/productionExecutable"))
+    mapOf(
+        "wasmJsBrowserDistribution" to "dist/wasmJs/productionExecutable",
+        "jsBrowserDistribution" to "dist/js/productionExecutable",
+        "jsBrowserDevelopmentExecutableDistribution" to "dist/js/developmentExecutable",
+    ).forEach { (task, dir) ->
+        tasks.findByName(task)?.doLast {
+            copy {
+                from(file("web"))
+                into(layout.buildDirectory.dir(dir))
+            }
         }
     }
 }

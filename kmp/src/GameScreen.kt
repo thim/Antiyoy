@@ -1,17 +1,14 @@
 import antiyoy.core.*
 import korlibs.image.color.*
 import korlibs.image.text.*
-import korlibs.korge.input.*
 import korlibs.korge.view.*
 import korlibs.math.geom.*
 import korlibs.time.*
 import kotlin.math.PI
-import kotlin.math.abs
 import kotlin.math.atan2
-import kotlin.math.sqrt
 
 /** Match screen: renders the field with the original sprites and turns input into PlayerController calls. */
-class GameScreen(private val app: App, private val game: Game) : Container() {
+class GameScreen(private val app: App, private val game: Game) : Container(), GestureTarget {
     private val assets = app.assets
     private val font = assets.font
     private val controller = PlayerController(game)
@@ -29,7 +26,6 @@ class GameScreen(private val app: App, private val game: Game) : Container() {
     private val borderLayer = world.container()
     private val objectLayer = world.container()
     private val unitLayer = world.container()
-    private val inputCatcher = solidRect(10.0, 10.0, RGBA(0, 0, 0, 1))
     private val hud = container()
 
     private val hexImages = HashMap<Hex, Image>()
@@ -47,7 +43,7 @@ class GameScreen(private val app: App, private val game: Game) : Container() {
     private var screenH = 1280.0
     private var ui = 1.0
     private var topBarH = 64.0
-    private var bottomBarH = 96.0
+    private var bottomBarH = 112.0
 
     // --- AI pacing
     private var aiTimer = 0.0
@@ -80,7 +76,7 @@ class GameScreen(private val app: App, private val game: Game) : Container() {
         }
         buildStaticField()
         onStageResized { w, h -> layout(w.toDouble(), h.toDouble()) }
-        installInput()
+        PointerInput.gestureTarget = this
         addUpdater { dt -> update(dt.seconds) }
         startTurnIfNeeded()
     }
@@ -227,16 +223,18 @@ class GameScreen(private val app: App, private val game: Game) : Container() {
     private fun layout(w: Double, h: Double) {
         screenW = w
         screenH = h
-        ui = (minOf(w, h) / 720.0).coerceIn(0.5, 1.5)
+        ui = uiScale(w, h)
         topBarH = 64 * ui
-        bottomBarH = 112 * ui
         background.size(Size(w, h))
-        inputCatcher.size(Size(w, h))
         buildHud()
-        fitCamera()
+        // the first resize events may still carry the default window size: re-frame until the player moves the map
+        if (!userMovedCamera) startCamera() else clampCamera()
         drawnSelectionVersion = -1
         drawnGameVersion = -1
     }
+
+    /** Narrow screens (phones in portrait) put the build buttons on their own row. */
+    private fun cssWidth() = screenW / PointerInput.devicePixelRatio
 
     private fun buildHud() {
         hud.removeChildren()
@@ -248,71 +246,104 @@ class GameScreen(private val app: App, private val game: Game) : Container() {
             size(Size(topBarH * 0.7, topBarH * 0.7 * assets.hexAspect))
             xy(topBarH * 0.2, topBarH * 0.15)
         }
-        turnText = hud.text("", 24 * ui, Colors.WHITE, font, TextAlignment.MIDDLE_LEFT) { xy(topBarH * 1.05, topBarH / 2) }
+        turnText = hud.text("", 22 * ui, Colors.WHITE, font, TextAlignment.MIDDLE_LEFT) { xy(topBarH * 1.05, topBarH / 2) }
+        val coinX = maxOf(w * 0.36, topBarH * 1.05 + 110 * ui)
         hud.image(assets.coin) {
             size(Size(topBarH * 0.55, topBarH * 0.55))
-            xy(w * 0.36, topBarH * 0.22)
+            xy(coinX, topBarH * 0.22)
         }
-        moneyText = hud.text("", 26 * ui, Colors.WHITE, font, TextAlignment.MIDDLE_LEFT) { xy(w * 0.36 + topBarH * 0.65, topBarH / 2) }
-        val menuW = 110 * ui
-        hud.uiButton(menuW, topBarH * 0.8, font, Str.MENU, textSize = 22 * ui).apply {
+        moneyText = hud.text("", 24 * ui, Colors.WHITE, font, TextAlignment.MIDDLE_LEFT) { xy(coinX + topBarH * 0.65, topBarH / 2) }
+        val menuW = 96 * ui
+        hud.uiButton(menuW, topBarH * 0.8, font, Str.MENU, textSize = 20 * ui).apply {
             xy(w - menuW - 8 * ui, topBarH * 0.1)
             onTap { app.showMenu() }
         }
-        infoText = hud.text("", 20 * ui, RGBA(255, 255, 255, 0xD0), font, TextAlignment.MIDDLE_CENTER) {
+        infoText = hud.text("", 18 * ui, RGBA(255, 255, 255, 0xD0), font, TextAlignment.MIDDLE_CENTER) {
             xy(w / 2, topBarH + 20 * ui)
         }
 
-        // zoom buttons
+        // zoom buttons (pinch and wheel also work)
         val zb = 56 * ui
         hud.uiButton(zb, zb, font, "+", textSize = 34 * ui).apply {
             xy(w - zb - 10 * ui, topBarH + 40 * ui)
-            onTap { zoomAt(1.25, screenW / 2, screenH / 2) }
+            onTap { zoomAt(1.25, screenW / 2, playCenterY()) }
         }
         hud.uiButton(zb, zb, font, "−", textSize = 34 * ui).apply {
             xy(w - zb - 10 * ui, topBarH + 40 * ui + zb * 1.15)
-            onTap { zoomAt(0.8, screenW / 2, screenH / 2) }
+            onTap { zoomAt(0.8, screenW / 2, playCenterY()) }
         }
 
-        // bottom bar
-        val barY = h - bottomBarH
-        hud.solidRect(w, bottomBarH, RGBA(0, 0, 0, 0x90)) { y = barY }
+        // bottom bar: one row on wide screens, two rows (build / undo + end turn) on phones
         val actions = listOf(
             BuildAction.UNIT_1, BuildAction.UNIT_2, BuildAction.UNIT_3, BuildAction.UNIT_4,
             BuildAction.TOWER, BuildAction.STRONG_TOWER, BuildAction.FARM,
         )
-        val slots = actions.size + 2
         val gap = 6 * ui
-        val bw = minOf((w - gap * (slots + 1)) / slots, 110 * ui)
-        val bh = bottomBarH - 2 * gap
-        val totalW = slots * bw + (slots - 1) * gap
-        var x = (w - totalW) / 2
-        undoButton = hud.uiButton(bw, bh, font, Str.UNDO, textSize = 15 * ui).apply {
-            xy(x, barY + gap)
-            onTap { controller.undo() }
-        }
-        x += bw + gap
-        for (a in actions) {
+        val singleRowW = (w - gap * 10) / 9
+        val twoRows = singleRowW / PointerInput.devicePixelRatio < 64
+        val buildH = (if (twoRows) 84 else 100) * ui
+        val actionH = 56 * ui
+        bottomBarH = if (twoRows) buildH + actionH + 3 * gap else buildH + 2 * gap
+        val barY = h - bottomBarH
+        hud.solidRect(w, bottomBarH, RGBA(0, 0, 0, 0x90)) { y = barY }
+
+        fun buildButton(a: BuildAction, bw: Double, x: Double, y: Double) {
             val icon = when (a) {
                 BuildAction.TOWER -> assets.tower
                 BuildAction.STRONG_TOWER -> assets.strongTowerFor(game.turn)
                 BuildAction.FARM -> assets.farms[0]
                 else -> assets.units[a.unitStrength - 1]
             }
-            buildButtons[a] = hud.uiButton(bw, bh, font, "", icon, textSize = 17 * ui).apply {
-                xy(x, barY + gap)
+            buildButtons[a] = hud.uiButton(bw, buildH, font, "", icon, textSize = 16 * ui).apply {
+                xy(x, y)
                 onTap {
                     if (controller.buildAction == a) controller.cancelBuild() else controller.chooseBuild(a)
                 }
             }
-            x += bw + gap
         }
-        endTurnButton = hud.uiButton(bw, bh, font, Str.END_TURN, assets.endTurn, textSize = 17 * ui, bg = RGBA(0x3c, 0x7a, 0x4a, 0xF0)).apply {
-            xy(x, barY + gap)
-            onTap {
-                assets.play("end_turn")
-                controller.endTurn()
+
+        fun undo(bw: Double, bh: Double, x: Double, y: Double, ts: Double) {
+            undoButton = hud.uiButton(bw, bh, font, Str.UNDO, textSize = ts).apply {
+                xy(x, y)
+                onTap { controller.undo() }
             }
+        }
+
+        fun endTurn(bw: Double, bh: Double, x: Double, y: Double, icon: Boolean) {
+            endTurnButton = hud.uiButton(
+                bw, bh, font, Str.END_TURN, if (icon) assets.endTurn else null,
+                textSize = (if (icon) 16 else 22) * ui, bg = RGBA(0x3c, 0x7a, 0x4a, 0xF0),
+            ).apply {
+                xy(x, y)
+                onTap {
+                    assets.play("end_turn")
+                    controller.endTurn()
+                }
+            }
+        }
+
+        if (twoRows) {
+            val bw = (w - gap * (actions.size + 1)) / actions.size
+            var x = gap
+            for (a in actions) {
+                buildButton(a, bw, x, barY + gap)
+                x += bw + gap
+            }
+            val rowY = barY + buildH + 2 * gap
+            val half = (w - 3 * gap) / 2
+            undo(half * 0.8, actionH, gap, rowY, 20 * ui)
+            endTurn(w - 3 * gap - half * 0.8, actionH, 2 * gap + half * 0.8, rowY, false)
+        } else {
+            val bw = minOf(singleRowW, 110 * ui)
+            val totalW = 9 * bw + 8 * gap
+            var x = (w - totalW) / 2
+            undo(bw, buildH, x, barY + gap, 15 * ui)
+            x += bw + gap
+            for (a in actions) {
+                buildButton(a, bw, x, barY + gap)
+                x += bw + gap
+            }
+            endTurn(bw, buildH, x, barY + gap, true)
         }
         refreshHud()
         overlay?.let { hud.addChild(it) }
@@ -343,18 +374,65 @@ class GameScreen(private val app: App, private val game: Game) : Container() {
 
     // ================================================================ camera
 
-    private fun fitCamera() {
+    private var userMovedCamera = false
+    private var mapMinX = 0.0
+    private var mapMaxX = 0.0
+    private var mapMinY = 0.0
+    private var mapMaxY = 0.0
+
+    private fun playCenterY() = topBarH + (screenH - topBarH - bottomBarH) / 2
+
+    private fun computeMapBounds() {
         val hexes = game.field.activeHexes
-        if (hexes.isEmpty()) return
-        val minX = hexes.minOf { it.x } - hvs
-        val maxX = hexes.maxOf { it.x } + hvs
-        val minY = hexes.minOf { toWorldY(it.y) } - 1.2 * hvs
-        val maxY = hexes.maxOf { toWorldY(it.y) } + hvs
-        val availW = screenW
+        mapMinX = hexes.minOf { it.x }.toDouble() - hvs
+        mapMaxX = hexes.maxOf { it.x }.toDouble() + hvs
+        mapMinY = hexes.minOf { toWorldY(it.y) } - 1.2 * hvs
+        mapMaxY = hexes.maxOf { toWorldY(it.y) } + hvs
+    }
+
+    private fun fitZoom(): Double {
         val availH = screenH - topBarH - bottomBarH
-        zoom = minOf(availW / (maxX - minX), availH / (maxY - minY)) * 0.95
-        camX = (availW - (maxX - minX) * zoom) / 2 - minX * zoom
-        camY = topBarH + (availH - (maxY - minY) * zoom) / 2 - minY * zoom
+        return minOf(screenW / (mapMaxX - mapMinX), availH / (mapMaxY - mapMinY)) * 0.95
+    }
+
+    /** Zoom at which a hex is [cssDiameter] CSS pixels wide. */
+    private fun zoomForHex(cssDiameter: Double) = cssDiameter * PointerInput.devicePixelRatio / (2 * game.field.hexSize)
+
+    private fun minZoom() = minOf(fitZoom() * 0.7, zoomForHex(18.0))
+    private fun maxZoom() = maxOf(zoomForHex(130.0), fitZoom())
+
+    /**
+     * Fits the whole map, but never so small that hexes are hard to hit with a finger:
+     * on phones the map then starts zoomed in on the human player's capital.
+     */
+    private fun startCamera() {
+        if (game.field.activeHexes.isEmpty()) return
+        computeMapBounds()
+        val fit = fitZoom()
+        val minTouch = zoomForHex(if (cssWidth() < 700) 46.0 else 30.0)
+        zoom = maxOf(fit, minTouch)
+        val human = if (game.playersNumber > 0) game.provinces.firstOrNull { it.fraction == 0 } else null
+        val capital = human?.getCapital()
+        val availH = screenH - topBarH - bottomBarH
+        // per axis: centre the map when it fits, otherwise centre the player's capital
+        val cx = if ((mapMaxX - mapMinX) * zoom <= screenW || capital == null) (mapMinX + mapMaxX) / 2 else capital.x.toDouble()
+        val cy = if ((mapMaxY - mapMinY) * zoom <= availH || capital == null) (mapMinY + mapMaxY) / 2 else toWorldY(capital.y)
+        camX = screenW / 2 - cx * zoom
+        camY = playCenterY() - cy * zoom
+        clampCamera()
+    }
+
+    /** Keeps at least a third of the play area covered by the map, so it can't be lost off screen. */
+    private fun clampCamera() {
+        if (game.field.activeHexes.isEmpty()) return
+        if (mapMaxX == mapMinX) computeMapBounds()
+        val top = topBarH
+        val bottom = screenH - bottomBarH
+        val keepX = minOf(screenW / 3, (mapMaxX - mapMinX) * zoom / 2)
+        val keepY = minOf((bottom - top) / 3, (mapMaxY - mapMinY) * zoom / 2)
+        // right edge of map must stay right of keepX, left edge left of screenW - keepX
+        camX = camX.coerceIn(keepX - mapMaxX * zoom, screenW - keepX - mapMinX * zoom)
+        camY = camY.coerceIn(top + keepY - mapMaxY * zoom, bottom - keepY - mapMinY * zoom)
         applyCamera()
     }
 
@@ -364,12 +442,13 @@ class GameScreen(private val app: App, private val game: Game) : Container() {
     }
 
     private fun zoomAt(factor: Double, sx: Double, sy: Double) {
-        val newZoom = (zoom * factor).coerceIn(0.15, 4.0)
+        userMovedCamera = true
+        val newZoom = (zoom * factor).coerceIn(minZoom(), maxZoom())
         val f = newZoom / zoom
         camX = sx - (sx - camX) * f
         camY = sy - (sy - camY) * f
         zoom = newZoom
-        applyCamera()
+        clampCamera()
     }
 
     private fun screenToField(sx: Double, sy: Double): Pair<Float, Float> {
@@ -378,57 +457,21 @@ class GameScreen(private val app: App, private val game: Game) : Container() {
         return wx.toFloat() to (-wy).toFloat()
     }
 
-    // ================================================================ input
+    // ================================================================ input (see PointerInput)
 
-    private fun installInput() {
-        var downX = 0.0
-        var downY = 0.0
-        var lastX = 0.0
-        var lastY = 0.0
-        var pressed = false
-        var dragging = false
-        var pinching = false
-        var pinchStartZoom = 1.0
+    override fun onTap(x: Double, y: Double) = onTapAt(x, y)
 
-        inputCatcher.mouse {
-            onDown {
-                val p = it.currentPosStage
-                downX = p.x; downY = p.y; lastX = p.x; lastY = p.y
-                pressed = true
-                dragging = false
-            }
-            onMoveAnywhere {
-                if (!pressed || pinching) return@onMoveAnywhere
-                val p = it.currentPosStage
-                if (!dragging && sqrt((p.x - downX) * (p.x - downX) + (p.y - downY) * (p.y - downY)) > 12 * ui) dragging = true
-                if (dragging) {
-                    camX += p.x - lastX
-                    camY += p.y - lastY
-                    applyCamera()
-                }
-                lastX = p.x; lastY = p.y
-            }
-            onUpAnywhere {
-                if (pressed && !dragging && !pinching) {
-                    val p = it.currentPosStage
-                    onTapAt(p.x, p.y)
-                }
-                pressed = false
-                dragging = false
-            }
-            onScroll {
-                val p = it.currentPosStage
-                val dy = it.scrollDeltaYPixels
-                if (abs(dy) > 0.01f) zoomAt(if (dy > 0) 1 / 1.12 else 1.12, p.x, p.y)
-            }
-        }
-        inputCatcher.touch.scaleRecognizer(
-            start = { pinching = true; pinchStartZoom = zoom },
-            end = { pinching = false; dragging = true },
-        ) { ratio ->
-            if (!pinching) return@scaleRecognizer
-            zoomAt(pinchStartZoom * ratio / zoom, screenW / 2, screenH / 2)
-        }
+    override fun onPan(dx: Double, dy: Double) {
+        if (overlay != null) return
+        userMovedCamera = true
+        camX += dx
+        camY += dy
+        clampCamera()
+    }
+
+    override fun onZoom(factor: Double, cx: Double, cy: Double) {
+        if (overlay != null) return
+        zoomAt(factor, cx, cy)
     }
 
     private fun onTapAt(sx: Double, sy: Double) {
@@ -509,10 +552,10 @@ class GameScreen(private val app: App, private val game: Game) : Container() {
         c.text(Str.TAP_TO_START, 26 * ui, Colors.WHITE, font, TextAlignment.MIDDLE_CENTER) {
             xy(screenW / 2, screenH * 0.35 + 250 * ui)
         }
-        c.onClick {
+        PointerInput.register(TapArea(c, 10) {
             c.removeFromParent()
             overlay = null
-        }
+        })
         overlay = c
         hud.addChild(c)
     }
@@ -520,6 +563,7 @@ class GameScreen(private val app: App, private val game: Game) : Container() {
     private fun showEnd() {
         val c = Container()
         c.solidRect(screenW, screenH, RGBA(0, 0, 0, 0xA0))
+        PointerInput.register(TapArea(c, 10) {})
         val winner = game.winner
         val title = when {
             winner < 0 -> Str.DEFEAT
@@ -537,11 +581,11 @@ class GameScreen(private val app: App, private val game: Game) : Container() {
         val bh = 80 * ui
         c.uiButton(bw, bh, font, Str.NEW_GAME, textSize = 32 * ui, bg = RGBA(0x3c, 0x9a, 0x4a, 0xF0)).apply {
             xy((screenW - bw) / 2, screenH * 0.6)
-            onTap { app.startGame(app.settings) }
+            onTap(priority = 11) { app.startGame(app.settings) }
         }
         c.uiButton(bw, bh, font, Str.MENU, textSize = 32 * ui).apply {
             xy((screenW - bw) / 2, screenH * 0.6 + bh * 1.25)
-            onTap { app.showMenu() }
+            onTap(priority = 11) { app.showMenu() }
         }
         overlay = c
         hud.addChild(c)

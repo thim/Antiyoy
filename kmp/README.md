@@ -11,7 +11,7 @@ com renderização em [KorGE](https://korge.org) e saída para web (JS e WebAsse
 | `src/` | App KorGE: menu, tela do jogo, câmera (arrastar/zoom/pinça), HUD, sons. |
 | `art/` | Arte "Ilhas de brinquedo" em SVG gerado por código (`sprites.py`) e o exportador para PNG (`export.py`, usa `rsvg-convert`). |
 | `resources/` | PNGs exportados de `art/` (hexágonos com borda, sprites 256 px, castelo e torre forte em cada cor de reino), mais fonte, sons e o ícone de fim de turno do jogo original. |
-| `web/` | `index.html` copiado para o build Wasm (o KorGE não gera um). |
+| `web/` | `index.html` usado em todos os builds web: meta tags de celular e bloqueio do zoom/rolagem do navegador (o jogo trata pinça e arrastar). |
 
 Mapeamento das classes originais:
 
@@ -24,6 +24,10 @@ Mapeamento das classes originais:
 | `SelectionManager` | `PlayerController` |
 | `SnapshotManager` | `Snapshot` |
 | `ai/*GenericRules`, `AiEasy` | `ai/AiLevels.kt` |
+
+## Entrada (toque e mouse)
+
+`src/PointerInput.kt` lê os eventos brutos de toque e mouse no stage e faz hit-test, tolerância de toque, arrastar e pinça com dois dedos. Os botões se registram nele com `onTap`; não use `onClick` do KorGE, que no toque só dispara se o dedo se mexer antes de soltar.
 
 ## Arte
 
