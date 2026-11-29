@@ -91,6 +91,31 @@ def defense_badges():
         write_png(badge_svg(n, c), f'{OUT}/ui/defense_{n}.png', 96, 112)
     write_png(badge_svg(0, '#2f62a8'), f'{OUT}/ui/defense_icon.png', 96, 112)
 
+# ------------------------------------------------------------------ attack badges (soldier strength)
+
+ATTACK_COLORS = {1: '#e0a43a', 2: '#e07a2e', 3: '#d1493f', 4: '#8f2f3a'}
+SWORD = ('<g transform="rotate(45 50 50)"><rect x="46" y="14" width="8" height="50" rx="2" fill="#eef2f5"/>'
+         '<rect x="50" y="14" width="4" height="50" rx="1" fill="#c3ccd5"/><path d="M46 14 L50 6 L54 14Z" fill="#eef2f5"/>'
+         '<rect x="34" y="62" width="32" height="7" rx="3" fill="#f2c34a"/><rect x="47" y="69" width="6" height="16" rx="2" fill="#7a5532"/>'
+         '<circle cx="50" cy="88" r="5" fill="#f2c34a"/></g>')
+
+def attack_badge_svg(n, color):
+    inner = SWORD if n == 0 else (
+        f'<g transform="translate(28 20) scale(2)"><path d="{DIGITS[n]}" stroke="#13293d" stroke-opacity=".35" stroke-width="5.5" '
+        f'fill="none" stroke-linecap="round" stroke-linejoin="round" transform="translate(.6 1)"/>'
+        f'<path d="{DIGITS[n]}" stroke="#ffffff" stroke-width="4.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>')
+    gold = '<circle cx="50" cy="50" r="41" fill="none" stroke="#f2c34a" stroke-width="4"/>' if n == 4 else ''
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">'
+            f'<circle cx="53" cy="54" r="44" fill="#000" opacity=".25"/>'
+            f'<circle cx="50" cy="50" r="44" fill="{color}"/><path d="M50 6 A44 44 0 0 1 50 94Z" fill="{shade(color, .82)}"/>'
+            f'<circle cx="50" cy="50" r="44" fill="none" stroke="#ffffff" stroke-width="6"/>{gold}{inner}</svg>')
+
+def attack_badges():
+    for n, c in ATTACK_COLORS.items():
+        write_png(attack_badge_svg(n, c), f'{OUT}/ui/attack_{n}.png', 96, 96)
+    write_png(attack_badge_svg(0, '#d1493f'), f'{OUT}/ui/attack_icon.png', 96, 96)
+
 if __name__ == '__main__':
     main()
     defense_badges()
+    attack_badges()

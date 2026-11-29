@@ -27,6 +27,7 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
     private val objectLayer = world.container()
     private val unitLayer = world.container()
     private val defenseLayer = world.container()
+    private val attackLayer = world.container()
     private val hud = container()
 
     private val hexImages = HashMap<Hex, Image>()
@@ -180,6 +181,11 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
 
     private inner class UnitView(val unit: GameUnit) {
         val image = unitLayer.image(bitmapFor(unit)) { size(Size(spriteBox, spriteBox)) }
+
+        /** Attack strength badge; archers never attack, so they get none. */
+        val badge: Image? = if (unit.canConquer) attackLayer.image(assets.attackBadges[unit.strength.coerceIn(1, 4)]) {
+            size(Size(ATTACK_BADGE * game.field.hexSize, ATTACK_BADGE * game.field.hexSize))
+        } else null
         var seenMoves = unit.moveCounter
         var animStart = -10.0
         var strength = unit.strength
@@ -188,6 +194,7 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
             if (strength != unit.strength) {
                 strength = unit.strength
                 image.bitmap = bitmapFor(unit)
+                badge?.bitmap = assets.attackBadges[strength.coerceIn(1, 4)]
             }
             if (seenMoves != unit.moveCounter) {
                 seenMoves = unit.moveCounter
@@ -205,6 +212,17 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
                 jump = 4 * 0.11 * p * (1 - p) * hvs
             }
             image.xy(x - spriteBox / 2, -y - SPRITE_FOOT * spriteBox - jump)
+            badge?.let {
+                // upper left of the unit, so it never covers the defense shield (lower right of the tile)
+                val hs = game.field.hexSize
+                val size = ATTACK_BADGE * hs
+                it.xy(x - 0.5 * hs - size / 2, -y - 0.78 * hs - size / 2 - jump)
+            }
+        }
+
+        fun remove() {
+            image.removeFromParent()
+            badge?.removeFromParent()
         }
     }
 
@@ -214,7 +232,7 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
     private fun syncUnits() {
         val alive = game.units.toHashSet()
         val dead = unitViews.keys.filter { it !in alive }
-        for (u in dead) unitViews.remove(u)?.image?.removeFromParent()
+        for (u in dead) unitViews.remove(u)?.remove()
         for (u in game.units) if (u !in unitViews) unitViews[u] = UnitView(u)
         // draw order: units further up first
         val ordered = unitViews.values.sortedByDescending { it.unit.currentHex.y }
@@ -308,6 +326,16 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
                 refreshDefense()
             }
         }
+        hud.uiButton(zb, zb, font, "", assets.attackBadges[0]).apply {
+            xy(w - zb - 10 * ui, topBarH + 40 * ui + zb * 3.45)
+            highlighted = app.showAttack
+            onTap {
+                app.showAttack = !app.showAttack
+                highlighted = app.showAttack
+                attackLayer.visible = app.showAttack
+            }
+        }
+        attackLayer.visible = app.showAttack
 
         // bottom bar: one row on wide screens; on phones two rows (units + undo / buildings + end turn)
         val units = listOf(BuildAction.UNIT_1, BuildAction.UNIT_2, BuildAction.UNIT_3, BuildAction.UNIT_4, BuildAction.ARCHER)
@@ -641,5 +669,8 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
 
         /** Fraction of the sprite box above a hex centre (sprites stand at 80% of their 100x100 viewBox). */
         const val SPRITE_FOOT = 0.8
+
+        /** Attack badge diameter, in hex sizes. */
+        const val ATTACK_BADGE = 0.9
     }
 }

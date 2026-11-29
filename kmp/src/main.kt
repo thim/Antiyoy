@@ -24,6 +24,9 @@ class App(val stage: Stage, val assets: Assets) {
 
     /** Defense badges on the map (kept between matches). */
     var showDefense = false
+
+    /** Attack badges over soldiers (kept between matches). */
+    var showAttack = false
     private var current: View? = null
 
     fun showMenu() {

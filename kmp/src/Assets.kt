@@ -26,6 +26,8 @@ class Assets private constructor(
     val coin: BmpSlice,
     /** Index = defense value (1..5); index 0 is the plain shield used as the toggle icon. */
     val defenseBadges: List<BmpSlice>,
+    /** Index = soldier strength (1..4); index 0 is the sword used as the toggle icon. */
+    val attackBadges: List<BmpSlice>,
     val endTurn: BmpSlice,
     val font: Font,
     private val sounds: Map<String, Sound>,
@@ -92,6 +94,7 @@ class Assets private constructor(
                 grave = bmp("fe/grave.png").slice(),
                 coin = bmp("coin.png").slice(),
                 defenseBadges = listOf(bmp("ui/defense_icon.png").slice()) + (1..5).map { bmp("ui/defense_$it.png").slice() },
+                attackBadges = listOf(bmp("ui/attack_icon.png").slice()) + (1..4).map { bmp("ui/attack_$it.png").slice() },
                 endTurn = bmp("end_turn.png").slice(),
                 font = font,
                 sounds = sounds,
