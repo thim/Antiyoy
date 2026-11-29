@@ -21,6 +21,9 @@ suspend fun main() = Korge(
 /** Switches between the menu and a running match. */
 class App(val stage: Stage, val assets: Assets) {
     var settings = MenuSettings()
+
+    /** Defense badges on the map (kept between matches). */
+    var showDefense = false
     private var current: View? = null
 
     fun showMenu() {

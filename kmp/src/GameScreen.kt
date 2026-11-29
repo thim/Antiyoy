@@ -26,6 +26,7 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
     private val borderLayer = world.container()
     private val objectLayer = world.container()
     private val unitLayer = world.container()
+    private val defenseLayer = world.container()
     private val hud = container()
 
     private val hexImages = HashMap<Hex, Image>()
@@ -58,6 +59,7 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
     private val buildButtons = HashMap<BuildAction, UiButton>()
     private lateinit var undoButton: UiButton
     private lateinit var endTurnButton: UiButton
+    private lateinit var defenseButton: UiButton
     private var overlay: Container? = null
 
     init {
@@ -101,6 +103,27 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
         refreshBorders()
         refreshObjects()
         syncUnits()
+        refreshDefense()
+    }
+
+    /** Shield with the defense number on every hex that belongs to a kingdom (toggle in the HUD). */
+    private fun refreshDefense() {
+        defenseLayer.removeChildren()
+        defenseLayer.visible = app.showDefense
+        if (!app.showDefense) return
+        val hs = game.field.hexSize
+        val w = 0.8 * hs
+        val h = w * 112 / 96
+        for (hex in game.field.activeHexes) {
+            if (hex.isNeutral) continue
+            val d = hex.getDefenseNumber().coerceAtMost(5)
+            if (d <= 0) continue
+            defenseLayer.image(assets.defenseBadges[d]) {
+                size(Size(w, h))
+                // centred on the lower right of the tile, beside the sprite standing in the middle
+                xy(hex.x + 0.5 * hs - w / 2, toWorldY(hex.y) + 0.42 * hs - h / 2)
+            }
+        }
     }
 
     private fun refreshBorders() {
@@ -275,6 +298,15 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
         hud.uiButton(zb, zb, font, "−", textSize = 34 * ui).apply {
             xy(w - zb - 10 * ui, topBarH + 40 * ui + zb * 1.15)
             onTap { zoomAt(0.8, screenW / 2, playCenterY()) }
+        }
+        defenseButton = hud.uiButton(zb, zb, font, "", assets.defenseBadges[0]).apply {
+            xy(w - zb - 10 * ui, topBarH + 40 * ui + zb * 2.3)
+            highlighted = app.showDefense
+            onTap {
+                app.showDefense = !app.showDefense
+                highlighted = app.showDefense
+                refreshDefense()
+            }
         }
 
         // bottom bar: one row on wide screens; on phones two rows (units + undo / buildings + end turn)

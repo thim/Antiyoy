@@ -62,5 +62,35 @@ def main():
             '<path d="M50 30 V70 M58 38 Q50 32 43 37 Q38 43 47 48 L54 51 Q62 56 56 63 Q49 68 41 62" stroke="#8a6214" stroke-width="5.5" fill="none" stroke-linecap="round"/>')
     sprite(coin, f'{OUT}/coin.png')
 
+# ------------------------------------------------------------------ defense badges
+
+DIGITS = {  # stroke paths in a 22x30 box, so badges don't depend on installed fonts
+    1: 'M7 8 L12 4 V26',
+    2: 'M5 9 Q5 3 11 3 Q17 3 17 9 Q17 14 5 26 H17',
+    3: 'M5 4 H16 L10 12 Q17 12 17 19 Q17 26 10.5 26 Q6 26 4 23',
+    4: 'M14 26 V3 L4 19 H18',
+    5: 'M16 3 H6.5 L5.5 13 Q8 11 11 11 Q17 11 17 18.5 Q17 26 10.5 26 Q6 26 4 23',
+}
+SHIELD_COLORS = {1: '#4f8fd0', 2: '#2f62a8', 3: '#23407a', 4: '#6a3a8f', 5: '#8f2f3a'}
+SHIELD = 'M10 8 H90 V56 Q90 94 50 108 Q10 94 10 56Z'
+SHIELD_RIGHT = 'M50 8 H90 V56 Q90 94 50 108Z'
+
+def badge_svg(n, color):
+    digit = ''
+    if n:
+        digit = (f'<g transform="translate(28 28) scale(2)"><path d="{DIGITS[n]}" stroke="#13293d" stroke-opacity=".35" stroke-width="5.5" '
+                 f'fill="none" stroke-linecap="round" stroke-linejoin="round" transform="translate(.6 1)"/>'
+                 f'<path d="{DIGITS[n]}" stroke="#ffffff" stroke-width="4.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>')
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 116">'
+            f'<path d="{SHIELD}" fill="#000" opacity=".25" transform="translate(3 5)"/>'
+            f'<path d="{SHIELD}" fill="{color}"/><path d="{SHIELD_RIGHT}" fill="{shade(color, .8)}"/>'
+            f'<path d="{SHIELD}" fill="none" stroke="#ffffff" stroke-width="6"/>{digit}</svg>')
+
+def defense_badges():
+    for n, c in SHIELD_COLORS.items():
+        write_png(badge_svg(n, c), f'{OUT}/ui/defense_{n}.png', 96, 112)
+    write_png(badge_svg(0, '#2f62a8'), f'{OUT}/ui/defense_icon.png', 96, 112)
+
 if __name__ == '__main__':
     main()
+    defense_badges()
