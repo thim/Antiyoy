@@ -30,6 +30,47 @@ object Str {
     const val SOUND_ON = "Som: sim"
     const val SOUND_OFF = "Som: não"
     const val HINT = "Arraste para mover o mapa · pinça, roda ou +/− para zoom"
+    const val NEW_PIECES_ON = "Peças novas: sim"
+    const val NEW_PIECES_OFF = "Peças novas: não (clássico)"
+    const val PRICE = "Custo"
+    const val UPKEEP = "Manutenção"
+    const val PER_TURN = "por turno"
+    const val TAP_TO_CLOSE = "Toque para fechar"
+    const val HOLD_FOR_HELP = "Segure um botão para ver o que a peça faz"
+    const val NEW_PIECE = "Peça nova (não existe no jogo original)"
+
+    /** Name and rule summary shown when a build button is held. */
+    fun piece(a: antiyoy.core.BuildAction): Pair<String, String> = when (a) {
+        antiyoy.core.BuildAction.UNIT_1 -> "Camponês" to "Força 1. Conquista casas sem defesa e corta árvores. Junta-se a outros soldados para formar unidades mais fortes."
+        antiyoy.core.BuildAction.UNIT_2 -> "Lanceiro" to "Força 2. Vence defesa 1: camponeses e casas protegidas pelo castelo."
+        antiyoy.core.BuildAction.UNIT_3 -> "Barão" to "Força 3. Vence defesa 2: torres, muralhas e lanceiros."
+        antiyoy.core.BuildAction.UNIT_4 -> "Cavaleiro" to "Força 4. Vence qualquer defesa, inclusive a torre forte. Caro de manter."
+        antiyoy.core.BuildAction.SCOUT -> "Batedor" to "Força 1. Anda até 7 casas (os outros andam 4) e conquista. Não se junta a outros soldados."
+        antiyoy.core.BuildAction.MERCENARY -> "Mercenário" to "Força 3 e sem manutenção. Conquista, não se junta a ninguém e vai embora depois de 3 turnos (o número no boneco)."
+        antiyoy.core.BuildAction.ARCHER -> "Arqueiro" to "Força 1. Não conquista. Soma +1 à defesa da casa dele e das vizinhas da mesma cor (não acumula com outro arqueiro)."
+        antiyoy.core.BuildAction.MONK -> "Monge" to "Força 0: qualquer inimigo toma a casa dele. Não conquista. Uma vez por turno converte um inimigo vizinho de força 1, que passa para o seu lado junto com a casa."
+        antiyoy.core.BuildAction.TOWER -> "Torre" to "Defesa 2 na própria casa e nas vizinhas. Segura camponeses e lanceiros."
+        antiyoy.core.BuildAction.STRONG_TOWER -> "Torre forte" to "Defesa 3 na própria casa e nas vizinhas; só o cavaleiro passa. Pode ser erguida sobre uma torre."
+        antiyoy.core.BuildAction.WALL -> "Muralha" to "Defesa 2 só na própria casa; não protege as vizinhas. Barata e sem manutenção."
+        antiyoy.core.BuildAction.FARM -> "Fazenda" to "Rende +4 por turno. Precisa ficar ao lado do castelo ou de outra fazenda; cada nova custa 2 a mais."
+        antiyoy.core.BuildAction.TREE -> "Árvore" to "Planta uma árvore."
+    }
+
+    /** Greedy word wrap for a monospace-ish estimate of [maxChars] per line. */
+    fun wrap(text: String, maxChars: Int): List<String> {
+        val lines = ArrayList<String>()
+        var cur = StringBuilder()
+        for (word in text.split(' ')) {
+            if (cur.isNotEmpty() && cur.length + 1 + word.length > maxChars) {
+                lines.add(cur.toString())
+                cur = StringBuilder()
+            }
+            if (cur.isNotEmpty()) cur.append(' ')
+            cur.append(word)
+        }
+        if (cur.isNotEmpty()) lines.add(cur.toString())
+        return lines
+    }
 }
 
 /** Simple rounded button with optional icon and label. */
@@ -45,9 +86,22 @@ class UiButton(
     override val view: View get() = this
     override var priority = 0
     private var handler: () -> Unit = {}
+    private var longHandler: (() -> Unit)? = null
 
     override fun onTap() {
         if (enabled) handler()
+    }
+
+    /** Long press works even when the button is disabled (it explains a piece you can't afford yet). */
+    override fun onLongPress(): Boolean {
+        val h = longHandler ?: return false
+        h()
+        return true
+    }
+
+    fun onLongPress(block: () -> Unit): UiButton {
+        longHandler = block
+        return this
     }
 
     private val back = roundRect(Size(w, h), RectCorners(h * 0.18), fill = bg)

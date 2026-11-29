@@ -8,6 +8,9 @@ enum class BuildAction(val unitStrength: Int, val unitKind: UnitKind? = null) {
 
     val isUnit get() = unitKind != null
 
+    /** Not in the original game; hidden when [GameConfig.newPieces] is off. */
+    val isNewPiece get() = this == WALL || (unitKind != null && unitKind != UnitKind.SOLDIER)
+
     /** Units that conquer can also be bought straight onto an attackable hex next to the province. */
     val canConquer get() = unitKind?.canConquer == true
 }
@@ -48,6 +51,14 @@ class PlayerController(val game: Game) {
         BuildAction.WALL -> Rules.PRICE_WALL
         BuildAction.ARCHER -> Rules.PRICE_ARCHER
         else -> game.unitPrice(action.unitKind!!, action.unitStrength)
+    }
+
+    /** Gold per turn the piece costs once built. */
+    fun upkeep(action: BuildAction): Int = when (action) {
+        BuildAction.TOWER -> Rules.TAX_TOWER
+        BuildAction.STRONG_TOWER -> Rules.TAX_STRONG_TOWER
+        BuildAction.WALL, BuildAction.FARM, BuildAction.TREE -> 0
+        else -> game.unitTax(action.unitKind!!, action.unitStrength)
     }
 
     fun canAfford(action: BuildAction): Boolean {
@@ -99,6 +110,7 @@ class PlayerController(val game: Game) {
     }
 
     fun chooseBuild(action: BuildAction) {
+        if (action.isNewPiece && !game.config.newPieces) return
         if (!isActive) return
         val province = selectedProvince ?: return
         hideMoveZone()

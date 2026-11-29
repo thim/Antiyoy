@@ -1,6 +1,7 @@
 import antiyoy.core.*
 import korlibs.image.color.*
 import korlibs.korge.*
+import korlibs.korge.service.storage.*
 import korlibs.korge.view.*
 import korlibs.math.geom.*
 import korlibs.time.*
@@ -20,7 +21,13 @@ suspend fun main() = Korge(
 
 /** Switches between the menu and a running match. */
 class App(val stage: Stage, val assets: Assets) {
-    var settings = MenuSettings()
+    private val storage get() = stage.views.storage
+
+    var settings = MenuSettings.decode(storage.getOrNull(KEY_SETTINGS)).also { assets.soundEnabled = it.sound }
+        set(value) {
+            field = value
+            storage[KEY_SETTINGS] = value.encode()
+        }
 
     /** Defense badges on the map (kept between matches). */
     var showDefense = false
@@ -35,6 +42,30 @@ class App(val stage: Stage, val assets: Assets) {
         current = MenuScreen(this).addTo(stage)
     }
 
+    /** The interrupted match, if any (loaded lazily, null when the save is missing or unreadable). */
+    fun savedGame(): Game? = storage.getOrNull(KEY_SAVE)?.let { SaveGame.decode(it) }
+
+    fun hasSave() = storage.getOrNull(KEY_SAVE) != null
+
+    fun saveGame(game: Game) {
+        storage[KEY_SAVE] = game.save()
+    }
+
+    fun clearSave() {
+        storage.remove(KEY_SAVE)
+    }
+
+    fun continueGame() {
+        val game = savedGame()
+        if (game == null) {
+            clearSave()
+            showMenu()
+            return
+        }
+        current?.removeFromParent()
+        current = GameScreen(this, game).addTo(stage)
+    }
+
     fun startGame(s: MenuSettings) {
         settings = s
         val config = GameConfig(
@@ -43,15 +74,33 @@ class App(val stage: Stage, val assets: Assets) {
             difficulty = s.difficulty,
             levelSize = LevelSize.ALL[s.sizeIndex],
             seed = DateTime.nowUnixMillisLong(),
+            newPieces = s.newPieces,
         )
+        clearSave()
         current?.removeFromParent()
         current = GameScreen(this, Game.create(config)).addTo(stage)
     }
 }
+
+const val KEY_SETTINGS = "antiyoy.settings"
+const val KEY_SAVE = "antiyoy.save"
 
 data class MenuSettings(
     val sizeIndex: Int = 1,
     val colors: Int = 5,
     val humans: Int = 1,
     val difficulty: Int = Difficulty.NORMAL,
-)
+    val newPieces: Boolean = true,
+    val sound: Boolean = true,
+) {
+    fun encode() = listOf(sizeIndex, colors, humans, difficulty, if (newPieces) 1 else 0, if (sound) 1 else 0).joinToString(" ")
+
+    companion object {
+        fun decode(text: String?): MenuSettings {
+            val v = text?.split(' ')?.mapNotNull { it.toIntOrNull() } ?: return MenuSettings()
+            if (v.size < 6) return MenuSettings()
+            val colors = v[1].coerceIn(2, 7)
+            return MenuSettings(v[0].coerceIn(0, 3), colors, v[2].coerceIn(0, colors), v[3].coerceIn(0, 4), v[4] == 1, v[5] == 1)
+        }
+    }
+}

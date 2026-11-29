@@ -14,6 +14,8 @@ data class GameConfig(
     val seed: Long = 0L,
     /** Overrides how many provinces each fraction gets at start (0 = by level size). */
     val genProvinces: Int = 0,
+    /** Port extensions (wall, archer, scout, mercenary, monk) on; off = the original rules. The AI follows it too. */
+    val newPieces: Boolean = true,
 ) {
     init {
         require(fractionsQuantity in 2..Rules.MAX_PLAYABLE_FRACTIONS) { "fractionsQuantity must be 2..${Rules.MAX_PLAYABLE_FRACTIONS}" }
@@ -77,7 +79,7 @@ class Game(val config: GameConfig) {
             LevelSize.HUGE -> { boundWidth = 3 * w; boundHeight = 3 * h }
             else -> error("Unknown level size ${config.levelSize}")
         }
-        ais = (0 until fractionsQuantity).map { createAi(this, it, config.difficulty) }.toMutableList()
+        ais = (0 until fractionsQuantity).map { createAi(this, it, config.difficulty, config.newPieces) }.toMutableList()
     }
 
     fun notifyChanged() {
@@ -701,9 +703,13 @@ class Game(val config: GameConfig) {
         notifyChanged()
     }
 
-    internal fun restoreInternals(turn: Int) {
+    internal fun restoreInternals(turn: Int, turnsMade: Int = this.turnsMade) {
         this.turn = turn
+        this.turnsMade = turnsMade
     }
+
+    /** Text form of the whole match, for saving between sessions (see [SaveGame]). */
+    fun save(): String = SaveGame.encode(this)
 
     internal fun newProvince(hexes: List<Hex>, money: Int): Province =
         Province(this, hexes).also { it.money = money }

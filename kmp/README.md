@@ -55,6 +55,14 @@ Os diretórios de distribuição são estáticos: sirva com qualquer servidor HT
 - Hotseat (vários humanos no mesmo aparelho) e modo só IA.
 - Desfazer jogadas dentro do turno.
 
+## Menu, salvamento e ajuda
+
+- **Peças novas: sim/não** no menu. "Não" é o modo clássico: só as peças do Antiyoy original, e a IA também não usa as novas.
+- A partida é salva no navegador (localStorage) a cada jogada humana. Ao reabrir, o menu mostra **Continuar** e **Novo jogo**.
+  O formato é texto (`core/.../SaveGame.kt`): a configuração, cuja semente regenera o mapa, mais um `Snapshot` do estado.
+  As opções do menu também ficam salvas.
+- **Segurar um botão de construção** (ou clicar com o botão direito) abre um painel com custo, manutenção e regra da peça.
+
 ## Peças novas (não existem no original)
 
 | Peça | Custo | Manutenção | Regra |

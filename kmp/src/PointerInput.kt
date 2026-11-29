@@ -1,4 +1,5 @@
 import korlibs.event.*
+import korlibs.time.*
 import korlibs.korge.view.*
 import korlibs.math.geom.*
 import kotlin.math.abs
@@ -12,6 +13,9 @@ interface Tappable {
     val priority: Int
 
     fun onTap()
+
+    /** Press held still for [PointerInput.LONG_PRESS] seconds (or right click); true when handled, which cancels the tap. */
+    fun onLongPress(): Boolean = false
 }
 
 /** A plain view that reacts to taps (or just swallows them, when [handler] does nothing). */
@@ -53,11 +57,24 @@ object PointerInput {
     private var pinchDist = 0.0
     private var pinchMid = Point()
     private var mouseDown = false
+    private var pressTime = 0.0
+    private var clock = 0.0
+    private var longFired = false
+
+    /** Seconds a still press needs to become a long press. */
+    const val LONG_PRESS = 0.45
 
     fun install(stage: Stage) {
         views = stage.views
         stage.onEvents(*TouchEvent.Type.ALL) { onTouch(it) }
         stage.onEvents(*MouseEvent.Type.ALL) { onMouse(it) }
+        stage.addUpdater { dt ->
+            clock += dt.seconds
+            val t = pressed
+            if (t != null && !moved && !multi && !longFired && clock - pressTime >= LONG_PRESS && isShown(t.view)) {
+                longFired = t.onLongPress()
+            }
+        }
     }
 
     fun register(t: Tappable) {
@@ -139,6 +156,10 @@ object PointerInput {
         val p = views.input.mousePos
         when (e.type) {
             MouseEvent.Type.DOWN -> {
+                if (e.button == MouseButton.RIGHT) {
+                    hit(p)?.onLongPress()
+                    return
+                }
                 mouseDown = true
                 begin(p)
             }
@@ -164,6 +185,8 @@ object PointerInput {
         multi = false
         pinchDist = 0.0
         pressed = hit(p)
+        pressTime = clock
+        longFired = false
     }
 
     private fun move(p: Point) {
@@ -179,6 +202,10 @@ object PointerInput {
         pressed = null
         if (multi) {
             multi = false
+            return
+        }
+        if (longFired) {
+            longFired = false
             return
         }
         if (t != null) {

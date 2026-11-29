@@ -33,7 +33,7 @@ class MenuScreen(private val app: App) : Container() {
         text(Str.TITLE, minOf(96 * ui, h * 0.09), Colors.WHITE, font, TextAlignment.MIDDLE_CENTER) { xy(w / 2, h * 0.05 + hexSize * 2.1) }
 
         val bw = minOf(w * 0.8, 520 * ui)
-        val bh = minOf(78 * ui, h * 0.075)
+        val bh = minOf(78 * ui, h * 0.068)
         val ts = bh / 78 * 32
         var y = h * 0.05 + hexSize * 3.4
         fun option(text: String, action: () -> Unit) {
@@ -56,13 +56,33 @@ class MenuScreen(private val app: App) : Container() {
             s = s.copy(humans = (s.humans + 1) % (s.colors + 1))
         }
         option("${Str.DIFFICULTY}: ${Str.DIFFICULTY_NAMES[s.difficulty]}") { s = s.copy(difficulty = (s.difficulty + 1) % 5) }
-        option(if (app.assets.soundEnabled) Str.SOUND_ON else Str.SOUND_OFF) { app.assets.soundEnabled = !app.assets.soundEnabled }
+        option(if (s.newPieces) Str.NEW_PIECES_ON else Str.NEW_PIECES_OFF) { s = s.copy(newPieces = !s.newPieces) }
+        option(if (s.sound) Str.SOUND_ON else Str.SOUND_OFF) {
+            s = s.copy(sound = !s.sound)
+            app.assets.soundEnabled = s.sound
+        }
 
         y += bh * 0.3
-        uiButton(bw, bh * 1.25, font, Str.PLAY, textSize = ts * 1.35, bg = RGBA(0x3c, 0x9a, 0x4a, 0xF0)).apply {
-            xy((w - bw) / 2, y)
-            onTap { app.startGame(s) }
+        val green = RGBA(0x3c, 0x9a, 0x4a, 0xF0)
+        if (app.hasSave()) {
+            // continue the interrupted match, or start over
+            val half = (bw - bh * 0.25) / 2
+            uiButton(half, bh * 1.25, font, Str.CONTINUE, textSize = ts * 1.2, bg = green).apply {
+                xy((w - bw) / 2, y)
+                onTap { app.continueGame() }
+            }
+            uiButton(half, bh * 1.25, font, Str.NEW_GAME, textSize = ts * 1.2).apply {
+                xy((w + bw) / 2 - half, y)
+                onTap { app.startGame(s) }
+            }
+        } else {
+            uiButton(bw, bh * 1.25, font, Str.PLAY, textSize = ts * 1.35, bg = green).apply {
+                xy((w - bw) / 2, y)
+                onTap { app.startGame(s) }
+            }
         }
-        text(Str.HINT, minOf(20 * ui, h * 0.022, w * 0.9 / 30), RGBA(255, 255, 255, 0xB0), font, TextAlignment.MIDDLE_CENTER) { xy(w / 2, h - h * 0.025) }
+        val hs = minOf(20 * ui, h * 0.022, w * 0.9 / 30)
+        text(Str.HOLD_FOR_HELP, hs, RGBA(255, 255, 255, 0xB0), font, TextAlignment.MIDDLE_CENTER) { xy(w / 2, h - h * 0.025 - hs * 1.5) }
+        text(Str.HINT, hs, RGBA(255, 255, 255, 0xB0), font, TextAlignment.MIDDLE_CENTER) { xy(w / 2, h - h * 0.025) }
     }
 }

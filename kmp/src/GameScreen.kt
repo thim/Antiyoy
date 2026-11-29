@@ -63,6 +63,10 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
     private lateinit var defenseButton: UiButton
     private var overlay: Container? = null
 
+    /** Re-opens the current overlay after a resize. */
+    private var overlayRebuild: (() -> Unit)? = null
+    private var endSoundPlayed = false
+
     init {
         game.listener = object : GameListener {
             override fun onUnitMoved(unit: GameUnit, from: Hex, to: Hex, attack: Boolean) {
@@ -242,6 +246,19 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
         }
     }
 
+    private fun iconFor(a: BuildAction) = when (a) {
+        BuildAction.TOWER -> assets.tower
+        BuildAction.STRONG_TOWER -> assets.strongTowerFor(game.turn)
+        BuildAction.WALL -> assets.wall
+        BuildAction.FARM -> assets.farms[0]
+        BuildAction.ARCHER -> assets.archer
+        BuildAction.SCOUT -> assets.scout
+        BuildAction.MERCENARY -> assets.mercenary
+        BuildAction.MONK -> assets.monk
+        BuildAction.TREE -> assets.pine
+        else -> assets.units[a.unitStrength - 1]
+    }
+
     private fun bitmapFor(unit: GameUnit) = when (unit.kind) {
         UnitKind.ARCHER -> assets.archer
         UnitKind.SCOUT -> assets.scout
@@ -359,11 +376,13 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
         attackLayer.visible = app.showAttack
 
         // bottom bar: one row on wide screens; on phones two rows (units + undo / buildings + end turn)
+        val extended = game.config.newPieces
         val units = listOf(
             BuildAction.UNIT_1, BuildAction.UNIT_2, BuildAction.UNIT_3, BuildAction.UNIT_4,
             BuildAction.SCOUT, BuildAction.MERCENARY, BuildAction.ARCHER, BuildAction.MONK,
-        )
+        ).filter { extended || !it.isNewPiece }
         val buildings = listOf(BuildAction.TOWER, BuildAction.STRONG_TOWER, BuildAction.WALL, BuildAction.FARM)
+            .filter { extended || !it.isNewPiece }
         val gap = 6 * ui
         val singleSlots = units.size + buildings.size + 2
         val singleRowW = (w - gap * (singleSlots + 1)) / singleSlots
@@ -374,22 +393,13 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
         hud.solidRect(w, bottomBarH, RGBA(0, 0, 0, 0x90)) { y = barY }
 
         fun buildButton(a: BuildAction, bw: Double, x: Double, y: Double) {
-            val icon = when (a) {
-                BuildAction.TOWER -> assets.tower
-                BuildAction.STRONG_TOWER -> assets.strongTowerFor(game.turn)
-                BuildAction.WALL -> assets.wall
-                BuildAction.FARM -> assets.farms[0]
-                BuildAction.ARCHER -> assets.archer
-                BuildAction.SCOUT -> assets.scout
-                BuildAction.MERCENARY -> assets.mercenary
-                BuildAction.MONK -> assets.monk
-                else -> assets.units[a.unitStrength - 1]
-            }
+            val icon = iconFor(a)
             buildButtons[a] = hud.uiButton(bw, rowH, font, "", icon, textSize = 16 * ui).apply {
                 xy(x, y)
                 onTap {
                     if (controller.buildAction == a) controller.cancelBuild() else controller.chooseBuild(a)
                 }
+                onLongPress { showPieceInfo(a) }
             }
         }
 
@@ -413,12 +423,13 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
         }
 
         if (twoRows) {
-            // row 1: soldiers, scout, mercenary, archer; row 2: monk, buildings, a wide end turn; undo joins the side column
-            val slots = 7
+            // pieces fill row 1 then row 2; end turn takes what is left of row 2 (at least two slots); undo joins the side column
+            val all = units + buildings
+            val slots = (all.size + 3) / 2
             val bw = (w - gap * (slots + 1)) / slots
             var x = gap
             val row1 = barY + gap
-            for (a in units.take(7)) {
+            for (a in all.take(slots)) {
                 buildButton(a, bw, x, row1)
                 x += bw + gap
             }
@@ -428,7 +439,7 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
             }
             x = gap
             val row2 = row1 + rowH + gap
-            for (a in units.drop(7) + buildings) {
+            for (a in all.drop(slots)) {
                 buildButton(a, bw, x, row2)
                 x += bw + gap
             }
@@ -446,7 +457,12 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
             endTurn(bw, x, barY + gap)
         }
         refreshHud()
-        overlay?.let { hud.addChild(it) }
+        // overlays are laid out for the screen size: rebuild the open one
+        overlayRebuild?.let {
+            overlay?.removeFromParent()
+            overlay = null
+            it()
+        }
     }
 
     private fun refreshHud() {
@@ -609,6 +625,7 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
             }
         }
         if (game.isGameOver && overlay == null) showEnd()
+        autosave()
 
         if (drawnTurn != game.turn) {
             drawnTurn = game.turn
@@ -628,6 +645,68 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
         for (v in unitViews.values) v.update()
     }
 
+    private var savedVersion = -1
+
+    /** Keeps the match in storage during human turns, so closing the page loses nothing; cleared when it ends. */
+    private fun autosave() {
+        if (game.playersNumber == 0) return
+        if (game.isGameOver || allHumansEliminated()) {
+            if (savedVersion != -2) {
+                app.clearSave()
+                savedVersion = -2
+            }
+            return
+        }
+        if (!game.isPlayerTurn() || savedVersion == game.version) return
+        savedVersion = game.version
+        app.saveGame(game)
+    }
+
+    /** What a build button does; opened by holding the button (or right click). */
+    private fun showPieceInfo(a: BuildAction) {
+        if (overlay != null) return
+        overlayRebuild = { showPieceInfo(a) }
+        val (name, text) = Str.piece(a)
+        val c = Container()
+        c.solidRect(screenW, screenH, RGBA(0, 0, 0, 0xA0))
+        val cw = minOf(screenW * 0.9, 560 * ui)
+        val ts = 24 * ui
+        val lines = Str.wrap(text, ((cw - 48 * ui) / (ts * 0.5)).toInt().coerceAtLeast(12))
+        val iconH = 120 * ui
+        val tagH = if (a.isNewPiece) 34 * ui else 0.0
+        val ch = 40 * ui + iconH + 60 * ui + 44 * ui + tagH + lines.size * ts * 1.3 + 70 * ui
+        val cx = (screenW - cw) / 2
+        val cy = ((screenH - ch) / 2).coerceAtLeast(topBarH)
+        c.roundRect(Size(cw, ch), RectCorners(24 * ui), fill = RGBA(0x24, 0x2a, 0x36, 0xF4)) { xy(cx, cy) }
+        val icon = iconFor(a)
+        var y = cy + 30 * ui
+        val iw = iconH * icon.width / icon.height
+        c.image(icon) { size(Size(iw, iconH)); xy(screenW / 2 - iw / 2, y) }
+        y += iconH + 14 * ui
+        c.text(name, 38 * ui, Colors.WHITE, font, TextAlignment.TOP_CENTER) { xy(screenW / 2, y) }
+        y += 52 * ui
+        val upkeep = controller.upkeep(a)
+        val stats = "${Str.PRICE} $${controller.price(a)} · ${Str.UPKEEP} " + (if (upkeep == 0) "0" else "$upkeep ${Str.PER_TURN}")
+        c.text(stats, 22 * ui, RGBA(0xf5, 0xd0, 0x60), font, TextAlignment.TOP_CENTER) { xy(screenW / 2, y) }
+        y += 44 * ui
+        if (a.isNewPiece) {
+            c.text(Str.NEW_PIECE, 18 * ui, RGBA(0x9f, 0xd8, 0xff), font, TextAlignment.TOP_CENTER) { xy(screenW / 2, y - 8 * ui) }
+            y += tagH
+        }
+        for (line in lines) {
+            c.text(line, ts, Colors.WHITE, font, TextAlignment.TOP_LEFT) { xy(cx + 24 * ui, y) }
+            y += ts * 1.3
+        }
+        c.text(Str.TAP_TO_CLOSE, 20 * ui, RGBA(255, 255, 255, 0x99), font, TextAlignment.TOP_CENTER) { xy(screenW / 2, y + 16 * ui) }
+        PointerInput.register(TapArea(c, 10) {
+            c.removeFromParent()
+            overlay = null
+            overlayRebuild = null
+        })
+        overlay = c
+        hud.addChild(c)
+    }
+
     private fun allHumansEliminated() = game.playersNumber > 0 && (0 until game.playersNumber).none { game.isFractionAlive(it) }
 
     private var lastHumanTurn = -1
@@ -640,6 +719,7 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
     }
 
     private fun showHandover() {
+        overlayRebuild = { showHandover() }
         val c = Container()
         c.solidRect(screenW, screenH, RGBA(0, 0, 0, 0xA0))
         c.image(assets.hexFor(game.turn)) {
@@ -655,12 +735,14 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
         PointerInput.register(TapArea(c, 10) {
             c.removeFromParent()
             overlay = null
+            overlayRebuild = null
         })
         overlay = c
         hud.addChild(c)
     }
 
     private fun showEnd() {
+        overlayRebuild = { showEnd() }
         val c = Container()
         c.solidRect(screenW, screenH, RGBA(0, 0, 0, 0xA0))
         PointerInput.register(TapArea(c, 10) {})
@@ -689,7 +771,8 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
         }
         overlay = c
         hud.addChild(c)
-        if (winner >= 0 && winner < game.playersNumber) assets.play("coin")
+        if (winner >= 0 && winner < game.playersNumber && !endSoundPlayed) assets.play("coin")
+        endSoundPlayed = true
     }
 
     companion object {
