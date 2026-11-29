@@ -3,7 +3,7 @@ package antiyoy.core
 /** Port of gameplay.MoveZoneDetection: flood fill limited by move points and attack ability. */
 internal object MoveZoneDetection {
 
-    fun detect(game: Game, startHex: Hex, strength: Int, moveLimit: Int): ArrayList<Hex> {
+    fun detect(game: Game, startHex: Hex, strength: Int, moveLimit: Int, canAttack: Boolean = true): ArrayList<Hex> {
         game.unFlag(game.field.activeHexes)
         val result = ArrayList<Hex>()
         val queue = ArrayDeque<Hex>()
@@ -22,7 +22,7 @@ internal object MoveZoneDetection {
                     queue.add(adj)
                     adj.moveZoneNumber = temp.moveZoneNumber - 1
                     adj.flag = true
-                } else if (game.canUnitAttackHex(strength, adj)) {
+                } else if (canAttack && game.canUnitAttackHex(strength, adj)) {
                     queue.add(adj)
                     adj.flag = true
                 }

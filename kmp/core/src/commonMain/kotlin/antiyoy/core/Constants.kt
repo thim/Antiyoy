@@ -10,6 +10,9 @@ object Obj {
     const val GRAVE = 5
     const val FARM = 6
     const val STRONG_TOWER = 7
+
+    /** Defends only its own hex (port extension, not in the original game). */
+    const val WALL = 8
 }
 
 /** Constants of the "generic" (Antiyoy) ruleset, port of GameRules. */
@@ -23,6 +26,8 @@ object Rules {
     const val PRICE_FARM = 12
     const val PRICE_STRONG_TOWER = 35
     const val PRICE_TREE = 10
+    const val PRICE_WALL = 8
+    const val PRICE_ARCHER = 15
 
     const val FARM_INCOME = 4
     const val TREE_CUT_REWARD = 3
@@ -30,6 +35,13 @@ object Rules {
     const val TAX_TOWER = 1
     const val TAX_STRONG_TOWER = 6
     val TAX_UNIT = intArrayOf(0, 2, 6, 18, 36)
+    const val TAX_ARCHER = 3
+
+    /** Defense a wall gives to its own hex. */
+    const val WALL_DEFENSE = 2
+
+    /** Extra defense an archer adds to its hex and the same-colored neighbours (does not stack). */
+    const val ARCHER_DEFENSE_BONUS = 1
 
     const val DEFAULT_PROVINCE_MONEY = 10
 

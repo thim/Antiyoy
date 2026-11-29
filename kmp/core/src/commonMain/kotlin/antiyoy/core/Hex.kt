@@ -46,7 +46,7 @@ class Hex internal constructor(val index1: Int, val index2: Int, internal val fi
     fun containsObject() = objectInside > 0
     fun containsTower() = objectInside == Obj.TOWER || objectInside == Obj.STRONG_TOWER
     fun containsBuilding() = objectInside == Obj.TOWN || objectInside == Obj.TOWER ||
-            objectInside == Obj.FARM || objectInside == Obj.STRONG_TOWER
+            objectInside == Obj.FARM || objectInside == Obj.STRONG_TOWER || objectInside == Obj.WALL
     fun containsUnit() = unit != null
 
     fun sameFraction(other: Hex) = fraction == other.fraction
@@ -90,6 +90,7 @@ class Hex internal constructor(val index1: Int, val index2: Int, internal val fi
 
     fun getDefenseNumber(ignoreUnit: GameUnit? = null): Int {
         var defense = 0
+        var archer = false
         fun accumulate(h: Hex) {
             when (h.objectInside) {
                 Obj.TOWN -> defense = maxOf(defense, 1)
@@ -97,14 +98,19 @@ class Hex internal constructor(val index1: Int, val index2: Int, internal val fi
                 Obj.STRONG_TOWER -> defense = maxOf(defense, 3)
             }
             val u = h.unit
-            if (u != null && u !== ignoreUnit) defense = maxOf(defense, u.strength)
+            if (u != null && u !== ignoreUnit) {
+                defense = maxOf(defense, u.strength)
+                if (u.kind == UnitKind.ARCHER) archer = true
+            }
         }
         accumulate(this)
+        if (objectInside == Obj.WALL) defense = maxOf(defense, Rules.WALL_DEFENSE) // a wall protects only itself
         for (i in 0 until 6) {
             val n = adjacent(i)
             if (!(n.active && n.sameFraction(this))) continue
             accumulate(n)
         }
+        if (archer) defense += Rules.ARCHER_DEFENSE_BONUS
         return defense
     }
 

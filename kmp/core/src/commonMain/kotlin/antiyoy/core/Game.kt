@@ -167,7 +167,7 @@ class Game(val config: GameConfig) {
     }
 
     fun getHexTax(hex: Hex): Int {
-        hex.unit?.let { return getUnitTax(it.strength) }
+        hex.unit?.let { return if (it.kind == UnitKind.ARCHER) Rules.TAX_ARCHER else getUnitTax(it.strength) }
         if (hex.objectInside == Obj.TOWER) return Rules.TAX_TOWER
         if (hex.objectInside == Obj.STRONG_TOWER) return Rules.TAX_STRONG_TOWER
         return 0
@@ -181,6 +181,8 @@ class Game(val config: GameConfig) {
     }
 
     fun canMergeUnits(strength1: Int, strength2: Int) = strength1 + strength2 <= 4
+
+    fun canMergeUnits(a: GameUnit, b: GameUnit) = a.canMerge && b.canMerge && canMergeUnits(a.strength, b.strength)
 
     private fun canSpawnPineOnHex(hex: Hex) =
         hex.isFree() && hex.howManyTreesNearby() >= 2 && hex.hasPineReadyToExpandNearby() && random.nextDouble() < 0.2
@@ -202,8 +204,12 @@ class Game(val config: GameConfig) {
 
     fun numberOfProvincesWithFraction(fraction: Int) = provinces.count { it.fraction == fraction }
 
-    fun detectMoveZone(startHex: Hex, strength: Int, moveLimit: Int = 9001): ArrayList<Hex> =
-        MoveZoneDetection.detect(this, startHex, strength, moveLimit)
+    fun detectMoveZone(startHex: Hex, strength: Int, moveLimit: Int = 9001, canAttack: Boolean = true): ArrayList<Hex> =
+        MoveZoneDetection.detect(this, startHex, strength, moveLimit, canAttack)
+
+    /** Where [unit] can go this turn (archers stay inside their own territory). */
+    fun detectMoveZone(unit: GameUnit, moveLimit: Int = Rules.UNIT_MOVE_LIMIT): ArrayList<Hex> =
+        detectMoveZone(unit.currentHex, unit.strength, moveLimit, unit.canConquer)
 
     fun hexCountByFraction(): IntArray {
         val counts = IntArray(fractionsQuantity)
@@ -259,20 +265,20 @@ class Game(val config: GameConfig) {
         addSolidObject(hex, Obj.GRAVE)
     }
 
-    private fun spawnUnitOnHex(hex: Hex, strength: Int): GameUnit {
-        val unit = GameUnit(hex, strength)
+    private fun spawnUnitOnHex(hex: Hex, strength: Int, kind: UnitKind = UnitKind.SOLDIER): GameUnit {
+        val unit = GameUnit(hex, strength, kind)
         hex.unit = unit
         units.add(unit)
         return unit
     }
 
-    internal fun addUnit(hex: Hex, strength: Int): GameUnit {
+    internal fun addUnit(hex: Hex, strength: Int, kind: UnitKind = UnitKind.SOLDIER): GameUnit {
         if (hex.containsObject()) {
             rewardForTree(hex)
             cleanOutHex(hex)
-            spawnUnitOnHex(hex, strength)
+            spawnUnitOnHex(hex, strength, kind)
         } else {
-            val unit = spawnUnitOnHex(hex, strength)
+            val unit = spawnUnitOnHex(hex, strength, kind)
             if (isCurrentTurn(hex.fraction)) unit.isReadyToMove = true
         }
         return hex.unit!!
@@ -368,7 +374,8 @@ class Game(val config: GameConfig) {
 
     fun buildUnit(province: Province, hex: Hex, strength: Int): Boolean {
         if (!province.canBuildUnit(strength)) return false
-        if (hex.sameFraction(province) && hex.unit != null && !canMergeUnits(strength, hex.unit!!.strength)) return false
+        val existing = hex.unit
+        if (hex.sameFraction(province) && existing != null && !(existing.canMerge && canMergeUnits(strength, existing.strength))) return false
         province.money -= Rules.PRICE_UNIT * strength
         val attack = !hex.sameFraction(province)
         if (!attack) {
@@ -412,10 +419,26 @@ class Game(val config: GameConfig) {
 
     fun buildTree(province: Province, hex: Hex) = buildObject(province, hex, Obj.PINE, Rules.PRICE_TREE)
 
+    fun buildWall(province: Province, hex: Hex): Boolean {
+        if (!hex.sameFraction(province) || hex.containsBuilding() || hex.containsUnit()) return false
+        return buildObject(province, hex, Obj.WALL, Rules.PRICE_WALL)
+    }
+
+    /** Archers are bought only inside the province, on a hex without a unit or building. */
+    fun buildArcher(province: Province, hex: Hex): Boolean {
+        if (!hex.sameFraction(province) || hex.containsUnit() || hex.containsBuilding()) return false
+        if (province.money < Rules.PRICE_ARCHER) return false
+        province.money -= Rules.PRICE_ARCHER
+        addUnit(hex, 1, UnitKind.ARCHER)
+        listener?.onUnitBuilt(hex, 1, false)
+        notifyChanged()
+        return true
+    }
+
     fun canBuildFarmOnHex(hex: Hex) = hex.hasThisObjectNearby(Obj.TOWN) || hex.hasThisObjectNearby(Obj.FARM)
 
     fun mergeUnits(hex: Hex, unit1: GameUnit, unit2: GameUnit): Boolean {
-        if (!canMergeUnits(unit1.strength, unit2.strength)) return false
+        if (!canMergeUnits(unit1, unit2)) return false
         cleanOutHex(unit1.currentHex)
         cleanOutHex(unit2.currentHex)
         val merged = addUnit(hex, unit1.strength + unit2.strength)
@@ -429,7 +452,7 @@ class Game(val config: GameConfig) {
         if (hex === unit.currentHex) return false
         if (hex.containsBuilding()) return false
         val other = hex.unit
-        if (other != null && !canMergeUnits(unit.strength, other.strength)) return false
+        if (other != null && !canMergeUnits(unit, other)) return false
         return true
     }
 
@@ -458,6 +481,7 @@ class Game(val config: GameConfig) {
                 mergeUnits(target, unit, other)
             }
         } else {
+            if (!unit.canConquer) return
             if (!canUnitAttackHex(unit.strength, target) || unitProvince == null) return
             setHexFraction(target, turn) // must be called before object in hex destroyed
             cleanOutHex(target)
@@ -600,8 +624,8 @@ class Game(val config: GameConfig) {
     internal fun newProvince(hexes: List<Hex>, money: Int): Province =
         Province(this, hexes).also { it.money = money }
 
-    internal fun putUnit(hex: Hex, strength: Int, ready: Boolean) {
-        val u = spawnUnitOnHex(hex, strength)
+    internal fun putUnit(hex: Hex, strength: Int, ready: Boolean, kind: UnitKind = UnitKind.SOLDIER) {
+        val u = spawnUnitOnHex(hex, strength, kind)
         u.isReadyToMove = ready
     }
 

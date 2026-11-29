@@ -172,7 +172,7 @@ open class AiExpert(game: Game, fraction: Int) : ArtificialIntelligenceGeneric(g
             }
         }
         if (unit.currentHex.algoLink == null) return
-        val moveZone = game.detectMoveZone(unit.currentHex, unit.strength, Rules.UNIT_MOVE_LIMIT)
+        val moveZone = game.detectMoveZone(unit)
         var best: Hex? = null
         for (hex in moveZone) {
             if (!hex.isEmpty() || hex.fraction != unit.fraction) continue
@@ -350,7 +350,7 @@ class AiBalancer(game: Game, fraction: Int) : AiExpert(game, fraction) {
 
     private fun unitHasToBeReinforced(unit: GameUnit): Boolean {
         if (unit.strength == 4) return false
-        val moveZone = game.detectMoveZone(unit.currentHex, unit.strength)
+        val moveZone = game.detectMoveZone(unit.currentHex, unit.strength, canAttack = unit.canConquer)
         if (moveZone.none { !it.sameFraction(unit.fraction) }) return false
         return findAttackableHexes(unit.fraction, moveZone).isEmpty()
     }

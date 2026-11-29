@@ -42,7 +42,7 @@ abstract class ArtificialIntelligence(protected val game: Game, val fraction: In
         updateUnitsReadyToMove()
         for (unit in unitsReadyToMove.toList()) {
             if (!unit.isReadyToMove || !isAlive(unit)) continue
-            val moveZone = game.detectMoveZone(unit.currentHex, unit.strength, Rules.UNIT_MOVE_LIMIT)
+            val moveZone = game.detectMoveZone(unit)
             excludeFriendlyBuildingsFromMoveZone(moveZone)
             excludeFriendlyUnitsFromMoveZone(moveZone)
             if (moveZone.isEmpty()) continue
@@ -74,7 +74,7 @@ abstract class ArtificialIntelligence(protected val game: Game, val fraction: In
     }
 
     protected open fun moveAfkUnit(province: Province, unit: GameUnit) {
-        val moveZone = game.detectMoveZone(unit.currentHex, unit.strength, Rules.UNIT_MOVE_LIMIT)
+        val moveZone = game.detectMoveZone(unit)
         excludeFriendlyUnitsFromMoveZone(moveZone)
         excludeFriendlyBuildingsFromMoveZone(moveZone)
         if (moveZone.isEmpty()) return
@@ -91,7 +91,7 @@ abstract class ArtificialIntelligence(protected val game: Game, val fraction: In
     }
 
     private fun tryToMergeWithSomeone(province: Province, unit: GameUnit) {
-        val moveZone = game.detectMoveZone(unit.currentHex, unit.strength, Rules.UNIT_MOVE_LIMIT)
+        val moveZone = game.detectMoveZone(unit)
         for (hex in moveZone) {
             if (!mergeConditions(province, unit, hex)) continue
             game.moveUnit(unit, hex, province)
@@ -104,7 +104,7 @@ abstract class ArtificialIntelligence(protected val game: Game, val fraction: In
         if (!hex.sameFraction(unit.currentHex)) return false
         if (!other.isReadyToMove) return false
         if (unit === other) return false
-        if (!game.canMergeUnits(unit.strength, other.strength)) return false
+        if (!game.canMergeUnits(unit, other)) return false
         if (!province.canAiAffordUnit(unit.strength + other.strength)) return false
         return true
     }

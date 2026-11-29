@@ -1,8 +1,9 @@
 package antiyoy.core
 
 enum class BuildAction(val unitStrength: Int) {
-    UNIT_1(1), UNIT_2(2), UNIT_3(3), UNIT_4(4), TOWER(0), STRONG_TOWER(0), FARM(0), TREE(0);
+    UNIT_1(1), UNIT_2(2), UNIT_3(3), UNIT_4(4), ARCHER(0), TOWER(0), STRONG_TOWER(0), WALL(0), FARM(0), TREE(0);
 
+    /** Soldiers can also be bought straight onto an attackable hex next to the province. */
     val isUnit get() = unitStrength > 0
 }
 
@@ -39,6 +40,8 @@ class PlayerController(val game: Game) {
         BuildAction.STRONG_TOWER -> Rules.PRICE_STRONG_TOWER
         BuildAction.FARM -> selectedProvince?.currentFarmPrice ?: Rules.PRICE_FARM
         BuildAction.TREE -> Rules.PRICE_TREE
+        BuildAction.WALL -> Rules.PRICE_WALL
+        BuildAction.ARCHER -> Rules.PRICE_ARCHER
         else -> Rules.PRICE_UNIT * action.unitStrength
     }
 
@@ -168,7 +171,7 @@ class PlayerController(val game: Game) {
     private fun selectUnit(unit: GameUnit) {
         selectedUnit = unit
         buildAction = null
-        showMoveZone(game.detectMoveZone(unit.currentHex, unit.strength, Rules.UNIT_MOVE_LIMIT))
+        showMoveZone(game.detectMoveZone(unit))
     }
 
     private fun showMoveZone(zone: List<Hex>) {
@@ -232,6 +235,8 @@ class PlayerController(val game: Game) {
         BuildAction.STRONG_TOWER -> !hex.containsTree() && !hex.containsUnit() && game.buildStrongTower(province, hex)
         BuildAction.FARM -> !hex.containsTree() && !hex.containsUnit() && game.buildFarm(province, hex)
         BuildAction.TREE -> hex.isFree() && game.buildTree(province, hex)
+        BuildAction.WALL -> !hex.containsTree() && game.buildWall(province, hex)
+        BuildAction.ARCHER -> game.buildArcher(province, hex)
         else -> game.buildUnit(province, hex, action.unitStrength)
     }
 

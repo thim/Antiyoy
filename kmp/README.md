@@ -55,6 +55,16 @@ Os diretórios de distribuição são estáticos: sirva com qualquer servidor HT
 - Hotseat (vários humanos no mesmo aparelho) e modo só IA.
 - Desfazer jogadas dentro do turno.
 
+## Peças novas (não existem no original)
+
+| Peça | Custo | Manutenção | Regra |
+| --- | --- | --- | --- |
+| Muralha | 8 | 0 | Defesa 2 só no próprio hexágono; não protege os vizinhos. |
+| Arqueiro | 15 | 3 | Força 1. Não conquista nem se funde. Soma +1 à defesa do próprio hexágono e dos vizinhos da mesma cor (não acumula). |
+
+A IA ainda não compra essas peças, mas respeita as regras delas. Os desenhos das outras peças
+propostas estão em `art/sprites_extra.py`.
+
 ## Ainda não portado
 
 Regras Slay, diplomacia, névoa de guerra, editor de mapas, campanha, fases de usuário, replays,

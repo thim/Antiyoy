@@ -134,6 +134,7 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
     private fun objectBitmap(hex: Hex) = when (hex.objectInside) {
         Obj.TOWN -> assets.castleFor(hex.fraction)
         Obj.TOWER -> assets.tower
+        Obj.WALL -> assets.wall
         Obj.STRONG_TOWER -> assets.strongTowerFor(hex.fraction)
         Obj.FARM -> assets.farms[hex.visualDiversityIndex]
         Obj.PINE -> assets.pine
@@ -155,7 +156,7 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
     }
 
     private inner class UnitView(val unit: GameUnit) {
-        val image = unitLayer.image(assets.units[unit.strength - 1]) { size(Size(spriteBox, spriteBox)) }
+        val image = unitLayer.image(bitmapFor(unit)) { size(Size(spriteBox, spriteBox)) }
         var seenMoves = unit.moveCounter
         var animStart = -10.0
         var strength = unit.strength
@@ -163,7 +164,7 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
         fun update() {
             if (strength != unit.strength) {
                 strength = unit.strength
-                image.bitmap = assets.units[strength - 1]
+                image.bitmap = bitmapFor(unit)
             }
             if (seenMoves != unit.moveCounter) {
                 seenMoves = unit.moveCounter
@@ -183,6 +184,9 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
             image.xy(x - spriteBox / 2, -y - SPRITE_FOOT * spriteBox - jump)
         }
     }
+
+    private fun bitmapFor(unit: GameUnit) =
+        if (unit.kind == UnitKind.ARCHER) assets.archer else assets.units[(unit.strength - 1).coerceIn(0, 3)]
 
     private fun syncUnits() {
         val alive = game.units.toHashSet()
@@ -273,17 +277,15 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
             onTap { zoomAt(0.8, screenW / 2, playCenterY()) }
         }
 
-        // bottom bar: one row on wide screens, two rows (build / undo + end turn) on phones
-        val actions = listOf(
-            BuildAction.UNIT_1, BuildAction.UNIT_2, BuildAction.UNIT_3, BuildAction.UNIT_4,
-            BuildAction.TOWER, BuildAction.STRONG_TOWER, BuildAction.FARM,
-        )
+        // bottom bar: one row on wide screens; on phones two rows (units + undo / buildings + end turn)
+        val units = listOf(BuildAction.UNIT_1, BuildAction.UNIT_2, BuildAction.UNIT_3, BuildAction.UNIT_4, BuildAction.ARCHER)
+        val buildings = listOf(BuildAction.TOWER, BuildAction.STRONG_TOWER, BuildAction.WALL, BuildAction.FARM)
         val gap = 6 * ui
-        val singleRowW = (w - gap * 10) / 9
-        val twoRows = singleRowW / PointerInput.devicePixelRatio < 64
-        val buildH = (if (twoRows) 84 else 100) * ui
-        val actionH = 56 * ui
-        bottomBarH = if (twoRows) buildH + actionH + 3 * gap else buildH + 2 * gap
+        val singleSlots = units.size + buildings.size + 2
+        val singleRowW = (w - gap * (singleSlots + 1)) / singleSlots
+        val twoRows = singleRowW / PointerInput.devicePixelRatio < 60
+        val rowH = (if (twoRows) 76 else 100) * ui
+        bottomBarH = if (twoRows) 2 * rowH + 3 * gap else rowH + 2 * gap
         val barY = h - bottomBarH
         hud.solidRect(w, bottomBarH, RGBA(0, 0, 0, 0x90)) { y = barY }
 
@@ -291,10 +293,12 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
             val icon = when (a) {
                 BuildAction.TOWER -> assets.tower
                 BuildAction.STRONG_TOWER -> assets.strongTowerFor(game.turn)
+                BuildAction.WALL -> assets.wall
                 BuildAction.FARM -> assets.farms[0]
+                BuildAction.ARCHER -> assets.archer
                 else -> assets.units[a.unitStrength - 1]
             }
-            buildButtons[a] = hud.uiButton(bw, buildH, font, "", icon, textSize = 16 * ui).apply {
+            buildButtons[a] = hud.uiButton(bw, rowH, font, "", icon, textSize = 16 * ui).apply {
                 xy(x, y)
                 onTap {
                     if (controller.buildAction == a) controller.cancelBuild() else controller.chooseBuild(a)
@@ -302,17 +306,16 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
             }
         }
 
-        fun undo(bw: Double, bh: Double, x: Double, y: Double, ts: Double) {
-            undoButton = hud.uiButton(bw, bh, font, Str.UNDO, textSize = ts).apply {
+        fun undo(bw: Double, x: Double, y: Double) {
+            undoButton = hud.uiButton(bw, rowH, font, Str.UNDO, textSize = 14 * ui).apply {
                 xy(x, y)
                 onTap { controller.undo() }
             }
         }
 
-        fun endTurn(bw: Double, bh: Double, x: Double, y: Double, icon: Boolean) {
+        fun endTurn(bw: Double, x: Double, y: Double) {
             endTurnButton = hud.uiButton(
-                bw, bh, font, Str.END_TURN, if (icon) assets.endTurn else null,
-                textSize = (if (icon) 16 else 22) * ui, bg = RGBA(0x3c, 0x7a, 0x4a, 0xF0),
+                bw, rowH, font, Str.END_TURN, assets.endTurn, textSize = 16 * ui, bg = RGBA(0x3c, 0x7a, 0x4a, 0xF0),
             ).apply {
                 xy(x, y)
                 onTap {
@@ -323,27 +326,33 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
         }
 
         if (twoRows) {
-            val bw = (w - gap * (actions.size + 1)) / actions.size
+            val slots = 6
+            val bw = (w - gap * (slots + 1)) / slots
             var x = gap
-            for (a in actions) {
-                buildButton(a, bw, x, barY + gap)
+            val row1 = barY + gap
+            for (a in units) {
+                buildButton(a, bw, x, row1)
                 x += bw + gap
             }
-            val rowY = barY + buildH + 2 * gap
-            val half = (w - 3 * gap) / 2
-            undo(half * 0.8, actionH, gap, rowY, 20 * ui)
-            endTurn(w - 3 * gap - half * 0.8, actionH, 2 * gap + half * 0.8, rowY, false)
+            undo(bw, x, row1)
+            x = gap
+            val row2 = row1 + rowH + gap
+            for (a in buildings) {
+                buildButton(a, bw, x, row2)
+                x += bw + gap
+            }
+            endTurn(w - x - gap, x, row2)
         } else {
             val bw = minOf(singleRowW, 110 * ui)
-            val totalW = 9 * bw + 8 * gap
+            val totalW = singleSlots * bw + (singleSlots - 1) * gap
             var x = (w - totalW) / 2
-            undo(bw, buildH, x, barY + gap, 15 * ui)
+            undo(bw, x, barY + gap)
             x += bw + gap
-            for (a in actions) {
+            for (a in units + buildings) {
                 buildButton(a, bw, x, barY + gap)
                 x += bw + gap
             }
-            endTurn(bw, buildH, x, barY + gap, true)
+            endTurn(bw, x, barY + gap)
         }
         refreshHud()
         overlay?.let { hud.addChild(it) }
