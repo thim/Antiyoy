@@ -5,7 +5,7 @@ Usage: python3 kmp/art/export.py   (needs rsvg-convert)
 import math, os, subprocess, sys
 sys.path.insert(0, os.path.dirname(__file__))
 from sprites import *
-from sprites_extra import archer, wall
+from sprites_extra import archer, wall, scout, mercenary
 
 OUT = os.path.join(os.path.dirname(__file__), '..', 'resources')
 SPRITE_PX = 256
@@ -48,6 +48,8 @@ def main():
     sprite(tower(), f'{OUT}/fe/tower.png')
     sprite(wall(), f'{OUT}/fe/wall.png')
     sprite(archer(), f'{OUT}/fe/archer.png')
+    sprite(scout(), f'{OUT}/fe/scout.png')
+    sprite(mercenary(), f'{OUT}/fe/mercenary.png')
     for v in (1, 2, 3):
         sprite(farm(v), f'{OUT}/fe/farm{v}.png')
     sprite(pine(), f'{OUT}/fe/pine.png')
@@ -115,7 +117,26 @@ def attack_badges():
         write_png(attack_badge_svg(n, c), f'{OUT}/ui/attack_{n}.png', 96, 96)
     write_png(attack_badge_svg(0, '#d1493f'), f'{OUT}/ui/attack_icon.png', 96, 96)
 
+# ------------------------------------------------------------------ small UI icons
+
+def timer_svg(n):
+    # hourglass corner + turns left, for mercenaries
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">'
+            f'<circle cx="52" cy="53" r="44" fill="#000" opacity=".25"/><circle cx="50" cy="50" r="44" fill="#f4ede0"/>'
+            f'<path d="M50 6 A44 44 0 0 1 50 94Z" fill="#ddd3bf"/><circle cx="50" cy="50" r="44" fill="none" stroke="#5a4632" stroke-width="6"/>'
+            f'<g transform="translate(28 20) scale(2)"><path d="{DIGITS[n]}" stroke="#5a4632" stroke-width="4.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g></svg>')
+
+UNDO = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">'
+        '<path d="M30 38 H62 Q82 38 82 58 Q82 78 62 78 H40" stroke="#ffffff" stroke-width="10" fill="none" stroke-linecap="round" stroke-linejoin="round"/>'
+        '<path d="M42 18 L20 38 L42 58Z" fill="#ffffff" stroke="#ffffff" stroke-width="6" stroke-linejoin="round"/></svg>')
+
+def ui_icons():
+    for n in (1, 2, 3):
+        write_png(timer_svg(n), f'{OUT}/ui/timer_{n}.png', 64, 64)
+    write_png(UNDO, f'{OUT}/ui/undo.png', 96, 96)
+
 if __name__ == '__main__':
     main()
     defense_badges()
     attack_badges()
+    ui_icons()

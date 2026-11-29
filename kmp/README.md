@@ -61,14 +61,18 @@ Os diretórios de distribuição são estáticos: sirva com qualquer servidor HT
 | --- | --- | --- | --- |
 | Muralha | 8 | 0 | Defesa 2 só no próprio hexágono; não protege os vizinhos. |
 | Arqueiro | 15 | 3 | Força 1. Não conquista nem se funde. Soma +1 à defesa do próprio hexágono e dos vizinhos da mesma cor (não acumula). |
+| Batedor | 15 | 2 | Força 1. Anda até 7 casas e conquista, mas não se funde. |
+| Mercenário | 25 | 0 | Força 3. Conquista, não se funde e vai embora no início do 4º turno do dono (fica 3 turnos; o contador aparece no boneco). Sai sem deixar túmulo. |
 
-A IA usa as duas na defesa (`core/.../ai/DefensePlanner.kt`): calcula a ameaça de cada hexágono
+A IA usa muralha e arqueiro na defesa (`core/.../ai/DefensePlanner.kt`): calcula a ameaça de cada hexágono
 (a maior unidade inimiga a até 2 casas), constrói muralhas onde camponês ou lanceiro passariam e
 contrata arqueiros onde eles bloqueiam ataques em vários hexágonos ao mesmo tempo. Fácil não usa;
 Normal só usa muralha; Difícil, Especialista e Balanceador usam as duas.
 
 Contra a IA original (3 reinos, 120 partidas por nível, a IA nova revezando de posição; empate seria 33%):
 Normal 37%, Difícil 53%, Especialista 43%, Balanceador 38% de vitórias. Ver `AiDefenseTest`.
+
+Batedor e mercenário ainda não são comprados pela IA, mas as regras valem para todos.
 
 Os desenhos das outras peças propostas estão em `art/sprites_extra.py`.
 

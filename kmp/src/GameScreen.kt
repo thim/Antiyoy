@@ -186,6 +186,12 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
         val badge: Image? = if (unit.canConquer) attackLayer.image(assets.attackBadges[unit.strength.coerceIn(1, 4)]) {
             size(Size(ATTACK_BADGE * game.field.hexSize, ATTACK_BADGE * game.field.hexSize))
         } else null
+
+        /** Turns a mercenary still stays, upper right of the sprite. */
+        val timer: Image? = if (unit.kind == UnitKind.MERCENARY) unitLayer.image(assets.timers[unit.turnsLeft.coerceIn(1, 3)]) {
+            size(Size(TIMER_BADGE * game.field.hexSize, TIMER_BADGE * game.field.hexSize))
+        } else null
+        var turnsLeft = unit.turnsLeft
         var seenMoves = unit.moveCounter
         var animStart = -10.0
         var strength = unit.strength
@@ -195,6 +201,10 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
                 strength = unit.strength
                 image.bitmap = bitmapFor(unit)
                 badge?.bitmap = assets.attackBadges[strength.coerceIn(1, 4)]
+            }
+            if (turnsLeft != unit.turnsLeft) {
+                turnsLeft = unit.turnsLeft
+                timer?.bitmap = assets.timers[turnsLeft.coerceIn(1, 3)]
             }
             if (seenMoves != unit.moveCounter) {
                 seenMoves = unit.moveCounter
@@ -218,16 +228,26 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
                 val size = ATTACK_BADGE * hs
                 it.xy(x - 0.5 * hs - size / 2, -y - 0.78 * hs - size / 2 - jump)
             }
+            timer?.let {
+                val hs = game.field.hexSize
+                val size = TIMER_BADGE * hs
+                it.xy(x + 0.5 * hs - size / 2, -y - 0.78 * hs - size / 2 - jump)
+            }
         }
 
         fun remove() {
             image.removeFromParent()
             badge?.removeFromParent()
+            timer?.removeFromParent()
         }
     }
 
-    private fun bitmapFor(unit: GameUnit) =
-        if (unit.kind == UnitKind.ARCHER) assets.archer else assets.units[(unit.strength - 1).coerceIn(0, 3)]
+    private fun bitmapFor(unit: GameUnit) = when (unit.kind) {
+        UnitKind.ARCHER -> assets.archer
+        UnitKind.SCOUT -> assets.scout
+        UnitKind.MERCENARY -> assets.mercenary
+        UnitKind.SOLDIER -> assets.units[(unit.strength - 1).coerceIn(0, 3)]
+    }
 
     private fun syncUnits() {
         val alive = game.units.toHashSet()
@@ -338,7 +358,10 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
         attackLayer.visible = app.showAttack
 
         // bottom bar: one row on wide screens; on phones two rows (units + undo / buildings + end turn)
-        val units = listOf(BuildAction.UNIT_1, BuildAction.UNIT_2, BuildAction.UNIT_3, BuildAction.UNIT_4, BuildAction.ARCHER)
+        val units = listOf(
+            BuildAction.UNIT_1, BuildAction.UNIT_2, BuildAction.UNIT_3, BuildAction.UNIT_4,
+            BuildAction.SCOUT, BuildAction.MERCENARY, BuildAction.ARCHER,
+        )
         val buildings = listOf(BuildAction.TOWER, BuildAction.STRONG_TOWER, BuildAction.WALL, BuildAction.FARM)
         val gap = 6 * ui
         val singleSlots = units.size + buildings.size + 2
@@ -356,6 +379,8 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
                 BuildAction.WALL -> assets.wall
                 BuildAction.FARM -> assets.farms[0]
                 BuildAction.ARCHER -> assets.archer
+                BuildAction.SCOUT -> assets.scout
+                BuildAction.MERCENARY -> assets.mercenary
                 else -> assets.units[a.unitStrength - 1]
             }
             buildButtons[a] = hud.uiButton(bw, rowH, font, "", icon, textSize = 16 * ui).apply {
@@ -386,18 +411,22 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
         }
 
         if (twoRows) {
+            // row 1: soldiers, scout, mercenary; row 2: archer, buildings, end turn; undo joins the side column
             val slots = 6
             val bw = (w - gap * (slots + 1)) / slots
             var x = gap
             val row1 = barY + gap
-            for (a in units) {
+            for (a in units.take(6)) {
                 buildButton(a, bw, x, row1)
                 x += bw + gap
             }
-            undo(bw, x, row1)
+            undoButton = hud.uiButton(zb, zb, font, "", assets.undo).apply {
+                xy(w - zb - 10 * ui, topBarH + 40 * ui + zb * 4.6)
+                onTap { controller.undo() }
+            }
             x = gap
             val row2 = row1 + rowH + gap
-            for (a in buildings) {
+            for (a in units.drop(6) + buildings) {
                 buildButton(a, bw, x, row2)
                 x += bw + gap
             }
@@ -672,5 +701,6 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
 
         /** Attack badge diameter, in hex sizes. */
         const val ATTACK_BADGE = 0.9
+        const val TIMER_BADGE = 0.75
     }
 }

@@ -1,23 +1,37 @@
 package antiyoy.core
 
-enum class UnitKind {
+/**
+ * What a unit is. Soldiers are the original peasant, spearman, baron and knight; the others are
+ * port extensions (not in the original game).
+ */
+enum class UnitKind(val canConquer: Boolean, val canMerge: Boolean, val moveLimit: Int) {
     /** Peasant, spearman, baron and knight (strength 1..4), as in the original game. */
-    SOLDIER,
+    SOLDIER(canConquer = true, canMerge = true, moveLimit = Rules.UNIT_MOVE_LIMIT),
 
-    /** Port extension: strength 1, never conquers or merges, adds defense around it. */
-    ARCHER,
+    /** Strength 1, never conquers, adds defense around it. */
+    ARCHER(canConquer = false, canMerge = false, moveLimit = Rules.UNIT_MOVE_LIMIT),
+
+    /** Strength 1, walks up to 7 hexes. */
+    SCOUT(canConquer = true, canMerge = false, moveLimit = Rules.SCOUT_MOVE_LIMIT),
+
+    /** Strength 3, no upkeep, leaves after [Rules.MERCENARY_TURNS] turns. */
+    MERCENARY(canConquer = true, canMerge = false, moveLimit = Rules.UNIT_MOVE_LIMIT),
 }
 
 /** A unit on the field. Port of gameplay.Unit, extended with [kind]. */
 class GameUnit internal constructor(currentHex: Hex, var strength: Int, val kind: UnitKind = UnitKind.SOLDIER) {
-    val canConquer get() = kind == UnitKind.SOLDIER
-    val canMerge get() = kind == UnitKind.SOLDIER
+    val canConquer get() = kind.canConquer
+    val canMerge get() = kind.canMerge
 
     var currentHex: Hex = currentHex
         internal set
     var lastHex: Hex = currentHex
         internal set
     var isReadyToMove = false
+        internal set
+
+    /** Turns a mercenary still stays, counting the current one; -1 for every other unit. */
+    var turnsLeft = -1
         internal set
 
     /** Incremented every time the unit moves, so views can animate the transition. */

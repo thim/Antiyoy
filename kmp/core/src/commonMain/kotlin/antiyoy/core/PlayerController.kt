@@ -1,10 +1,15 @@
 package antiyoy.core
 
-enum class BuildAction(val unitStrength: Int) {
-    UNIT_1(1), UNIT_2(2), UNIT_3(3), UNIT_4(4), ARCHER(0), TOWER(0), STRONG_TOWER(0), WALL(0), FARM(0), TREE(0);
+enum class BuildAction(val unitStrength: Int, val unitKind: UnitKind? = null) {
+    UNIT_1(1, UnitKind.SOLDIER), UNIT_2(2, UnitKind.SOLDIER), UNIT_3(3, UnitKind.SOLDIER), UNIT_4(4, UnitKind.SOLDIER),
+    SCOUT(Rules.SCOUT_STRENGTH, UnitKind.SCOUT), MERCENARY(Rules.MERCENARY_STRENGTH, UnitKind.MERCENARY),
+    ARCHER(1, UnitKind.ARCHER),
+    TOWER(0), STRONG_TOWER(0), WALL(0), FARM(0), TREE(0);
 
-    /** Soldiers can also be bought straight onto an attackable hex next to the province. */
-    val isUnit get() = unitStrength > 0
+    val isUnit get() = unitKind != null
+
+    /** Units that conquer can also be bought straight onto an attackable hex next to the province. */
+    val canConquer get() = unitKind?.canConquer == true
 }
 
 /**
@@ -42,7 +47,7 @@ class PlayerController(val game: Game) {
         BuildAction.TREE -> Rules.PRICE_TREE
         BuildAction.WALL -> Rules.PRICE_WALL
         BuildAction.ARCHER -> Rules.PRICE_ARCHER
-        else -> Rules.PRICE_UNIT * action.unitStrength
+        else -> game.unitPrice(action.unitKind!!, action.unitStrength)
     }
 
     fun canAfford(action: BuildAction): Boolean {
@@ -100,7 +105,7 @@ class PlayerController(val game: Game) {
         selectedUnit = null
         buildAction = action
         when {
-            action.isUnit -> showMoveZone(game.detectMoveZone(province.hexList[0], action.unitStrength))
+            action.canConquer -> showMoveZone(game.detectMoveZone(province.hexList[0], action.unitStrength))
             action == BuildAction.FARM -> showMoveZone(MoveZoneDetection.detectForFarm(game, province))
         }
         changed()
@@ -218,10 +223,10 @@ class PlayerController(val game: Game) {
             if (canBuildOnHex(hex, action)) {
                 recordAction { buildOnOwnHex(province, hex, action) }
                 reselect(hex)
-            } else if (action.isUnit && hex.inMoveZone && !game.isCurrentTurn(hex.fraction) &&
-                province.canBuildUnit(action.unitStrength)
+            } else if (action.canConquer && hex.inMoveZone && !game.isCurrentTurn(hex.fraction) &&
+                province.money >= price(action)
             ) {
-                recordAction { game.buildUnit(province, hex, action.unitStrength) }
+                recordAction { game.buildUnit(province, hex, action.unitStrength, action.unitKind!!) }
                 reselect(hex) // when uniting provinces, the selected province object may change
             }
         }
@@ -236,8 +241,7 @@ class PlayerController(val game: Game) {
         BuildAction.FARM -> !hex.containsTree() && !hex.containsUnit() && game.buildFarm(province, hex)
         BuildAction.TREE -> hex.isFree() && game.buildTree(province, hex)
         BuildAction.WALL -> !hex.containsTree() && game.buildWall(province, hex)
-        BuildAction.ARCHER -> game.buildArcher(province, hex)
-        else -> game.buildUnit(province, hex, action.unitStrength)
+        else -> game.buildUnit(province, hex, action.unitStrength, action.unitKind!!)
     }
 
     private fun reselect(anchor: Hex) {

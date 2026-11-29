@@ -28,6 +28,8 @@ object Rules {
     const val PRICE_TREE = 10
     const val PRICE_WALL = 8
     const val PRICE_ARCHER = 15
+    const val PRICE_SCOUT = 15
+    const val PRICE_MERCENARY = 25
 
     const val FARM_INCOME = 4
     const val TREE_CUT_REWARD = 3
@@ -36,6 +38,15 @@ object Rules {
     const val TAX_STRONG_TOWER = 6
     val TAX_UNIT = intArrayOf(0, 2, 6, 18, 36)
     const val TAX_ARCHER = 3
+    const val TAX_SCOUT = 2
+    const val TAX_MERCENARY = 0
+
+    const val SCOUT_STRENGTH = 1
+    const val SCOUT_MOVE_LIMIT = 7
+    const val MERCENARY_STRENGTH = 3
+
+    /** A mercenary fights during the turn it is hired and the next two, then leaves. */
+    const val MERCENARY_TURNS = 3
 
     /** Defense a wall gives to its own hex. */
     const val WALL_DEFENSE = 2
