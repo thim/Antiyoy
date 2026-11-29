@@ -90,7 +90,7 @@ Os desenhos das outras peças propostas estão em `art/sprites_extra.py`.
 ## Ainda não portado
 
 Regras Slay, diplomacia, névoa de guerra, editor de mapas, campanha, fases de usuário, replays,
-tutorial, salvar/carregar, idiomas (a interface está em pt-BR), nomes de cidades.
+tutorial, vários saves (hoje só a partida em andamento é salva), idiomas (a interface está em pt-BR), nomes de cidades.
 Android e iOS: basta habilitar `targetAndroid()`/`targetIos()` em `build.gradle.kts`
 numa máquina com os SDKs.
 
