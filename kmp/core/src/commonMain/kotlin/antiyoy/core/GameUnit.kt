@@ -16,6 +16,9 @@ enum class UnitKind(val canConquer: Boolean, val canMerge: Boolean, val moveLimi
 
     /** Strength 3, no upkeep, leaves after [Rules.MERCENARY_TURNS] turns. */
     MERCENARY(canConquer = true, canMerge = false, moveLimit = Rules.UNIT_MOVE_LIMIT),
+
+    /** Strength 0, never conquers; once per turn converts an adjacent enemy unit of strength 1 (it changes side with its hex). */
+    MONK(canConquer = false, canMerge = false, moveLimit = Rules.UNIT_MOVE_LIMIT),
 }
 
 /** A unit on the field. Port of gameplay.Unit, extended with [kind]. */

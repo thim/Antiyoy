@@ -180,6 +180,7 @@ class Game(val config: GameConfig) {
         UnitKind.ARCHER -> Rules.TAX_ARCHER
         UnitKind.SCOUT -> Rules.TAX_SCOUT
         UnitKind.MERCENARY -> Rules.TAX_MERCENARY
+        UnitKind.MONK -> Rules.TAX_MONK
     }
 
     fun unitPrice(kind: UnitKind, strength: Int) = when (kind) {
@@ -187,6 +188,7 @@ class Game(val config: GameConfig) {
         UnitKind.ARCHER -> Rules.PRICE_ARCHER
         UnitKind.SCOUT -> Rules.PRICE_SCOUT
         UnitKind.MERCENARY -> Rules.PRICE_MERCENARY
+        UnitKind.MONK -> Rules.PRICE_MONK
     }
 
     /** Strength a unit of [kind] is hired with (soldiers choose theirs). */
@@ -195,6 +197,7 @@ class Game(val config: GameConfig) {
         UnitKind.ARCHER -> 1
         UnitKind.SCOUT -> Rules.SCOUT_STRENGTH
         UnitKind.MERCENARY -> Rules.MERCENARY_STRENGTH
+        UnitKind.MONK -> Rules.MONK_STRENGTH
     }
 
     fun canUnitAttackHex(unitStrength: Int, hex: Hex): Boolean {
@@ -464,6 +467,42 @@ class Game(val config: GameConfig) {
     fun buildScout(province: Province, hex: Hex) = buildUnit(province, hex, 1, UnitKind.SCOUT)
 
     fun buildMercenary(province: Province, hex: Hex) = buildUnit(province, hex, 3, UnitKind.MERCENARY)
+
+    fun buildMonk(province: Province, hex: Hex) = buildUnit(province, hex, 0, UnitKind.MONK)
+
+    /** Enemy hexes next to [monk] whose unit it can convert right now. */
+    fun conversionTargets(monk: GameUnit): List<Hex> {
+        if (monk.kind != UnitKind.MONK || !monk.isReadyToMove) return emptyList()
+        val from = monk.currentHex
+        return (0 until 6).map { from.adjacent(it) }.filter { canConvert(monk, it) }
+    }
+
+    fun canConvert(monk: GameUnit, target: Hex): Boolean {
+        if (monk.kind != UnitKind.MONK || !monk.isReadyToMove || !isCurrentTurn(monk.fraction)) return false
+        val u = target.unit ?: return false
+        if (!target.active || target.sameFraction(monk.currentHex) || target.isNeutral) return false
+        if (u.strength != Rules.MONK_CONVERTS_STRENGTH) return false
+        return (0 until 6).any { monk.currentHex.adjacent(it) === target }
+    }
+
+    /**
+     * The monk converts the unit on [target]: the unit and its hex join the monk's side (the unit can't move until
+     * next turn). Uses up the monk's turn.
+     */
+    fun convertUnit(monk: GameUnit, target: Hex): Boolean {
+        if (!canConvert(monk, target)) return false
+        val province = getProvinceByHex(monk.currentHex) ?: return false
+        val converted = target.unit!!
+        setHexFraction(target, monk.fraction) // removes the unit; it is re-created on our side
+        val unit = addUnit(target, converted.strength, converted.kind)
+        unit.turnsLeft = converted.turnsLeft
+        unit.isReadyToMove = false
+        if (!province.containsHex(target)) province.addHex(target)
+        monk.isReadyToMove = false
+        listener?.onUnitBuilt(target, unit.strength, true)
+        notifyChanged()
+        return true
+    }
 
     fun canBuildFarmOnHex(hex: Hex) = hex.hasThisObjectNearby(Obj.TOWN) || hex.hasThisObjectNearby(Obj.FARM)
 

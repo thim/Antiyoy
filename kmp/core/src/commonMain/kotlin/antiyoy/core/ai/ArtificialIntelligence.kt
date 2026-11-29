@@ -58,6 +58,10 @@ abstract class ArtificialIntelligence(
         updateUnitsReadyToMove()
         for (unit in unitsReadyToMove.toList()) {
             if (!unit.isReadyToMove || !isAlive(unit)) continue
+            if (unit.kind == UnitKind.MONK) {
+                decideAboutMonk(unit)
+                continue
+            }
             val moveZone = game.detectMoveZone(unit)
             excludeFriendlyBuildingsFromMoveZone(moveZone)
             excludeFriendlyUnitsFromMoveZone(moveZone)
@@ -87,7 +91,7 @@ abstract class ArtificialIntelligence(
     protected fun moveAfkUnits() {
         updateUnitsReadyToMove()
         for (unit in unitsReadyToMove.toList()) {
-            if (!unit.isReadyToMove || !isAlive(unit) || unit.kind == UnitKind.ARCHER) continue
+            if (!unit.isReadyToMove || !isAlive(unit) || !unit.canConquer) continue
             val province = game.getProvinceByHex(unit.currentHex) ?: continue
             if (province.hexList.size > 20) moveAfkUnit(province, unit)
         }
@@ -141,6 +145,33 @@ abstract class ArtificialIntelligence(
         if (!newPieces || defenseLevel < 2) return
         val target = defense.betterArcherSpot(archer, zone) ?: return
         game.moveUnit(archer, target, province)
+    }
+
+    /**
+     * Converts the most valuable neighbour (soldier > scout > archer), or walks next to one. The AI doesn't hire
+     * monks: in 120-match runs against the original AI, hiring them lowered the win rate (Hard 53% -> 45%).
+     */
+    private fun decideAboutMonk(monk: GameUnit) {
+        val targets = game.conversionTargets(monk)
+        if (targets.isNotEmpty()) {
+            game.convertUnit(monk, targets.maxBy { conversionValue(it) })
+            return
+        }
+        val province = game.getProvinceByHex(monk.currentHex) ?: return
+        val zone = game.detectMoveZone(monk).filter { it.sameFraction(monk.currentHex) && it.isFree() }
+        val spot = zone.firstOrNull { h -> (0 until 6).any { isConvertible(h.adjacent(it)) } } ?: return
+        game.moveUnit(monk, spot, province)
+    }
+
+    private fun isConvertible(h: Hex): Boolean {
+        val u = h.unit ?: return false
+        return h.active && !h.isNeutral && h.fraction != fraction && u.strength == Rules.MONK_CONVERTS_STRENGTH
+    }
+
+    private fun conversionValue(h: Hex) = when (h.unit?.kind) {
+        UnitKind.SOLDIER -> 3
+        UnitKind.SCOUT -> 2
+        else -> 1
     }
 
     protected fun tryToBuildDefenses(province: Province) {

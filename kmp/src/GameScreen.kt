@@ -246,6 +246,7 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
         UnitKind.ARCHER -> assets.archer
         UnitKind.SCOUT -> assets.scout
         UnitKind.MERCENARY -> assets.mercenary
+        UnitKind.MONK -> assets.monk
         UnitKind.SOLDIER -> assets.units[(unit.strength - 1).coerceIn(0, 3)]
     }
 
@@ -360,7 +361,7 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
         // bottom bar: one row on wide screens; on phones two rows (units + undo / buildings + end turn)
         val units = listOf(
             BuildAction.UNIT_1, BuildAction.UNIT_2, BuildAction.UNIT_3, BuildAction.UNIT_4,
-            BuildAction.SCOUT, BuildAction.MERCENARY, BuildAction.ARCHER,
+            BuildAction.SCOUT, BuildAction.MERCENARY, BuildAction.ARCHER, BuildAction.MONK,
         )
         val buildings = listOf(BuildAction.TOWER, BuildAction.STRONG_TOWER, BuildAction.WALL, BuildAction.FARM)
         val gap = 6 * ui
@@ -381,6 +382,7 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
                 BuildAction.ARCHER -> assets.archer
                 BuildAction.SCOUT -> assets.scout
                 BuildAction.MERCENARY -> assets.mercenary
+                BuildAction.MONK -> assets.monk
                 else -> assets.units[a.unitStrength - 1]
             }
             buildButtons[a] = hud.uiButton(bw, rowH, font, "", icon, textSize = 16 * ui).apply {
@@ -411,12 +413,12 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
         }
 
         if (twoRows) {
-            // row 1: soldiers, scout, mercenary; row 2: archer, buildings, end turn; undo joins the side column
-            val slots = 6
+            // row 1: soldiers, scout, mercenary, archer; row 2: monk, buildings, a wide end turn; undo joins the side column
+            val slots = 7
             val bw = (w - gap * (slots + 1)) / slots
             var x = gap
             val row1 = barY + gap
-            for (a in units.take(6)) {
+            for (a in units.take(7)) {
                 buildButton(a, bw, x, row1)
                 x += bw + gap
             }
@@ -426,7 +428,7 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
             }
             x = gap
             val row2 = row1 + rowH + gap
-            for (a in units.drop(6) + buildings) {
+            for (a in units.drop(7) + buildings) {
                 buildButton(a, bw, x, row2)
                 x += bw + gap
             }

@@ -8,7 +8,7 @@ class Snapshot private constructor(
 ) {
     private class HexState(
         val i: Int, val j: Int, val fraction: Int, val obj: Int,
-        val unitStrength: Int, val unitReady: Boolean, val blockTree: Boolean, val unitKind: UnitKind, val turnsLeft: Int,
+        val hasUnit: Boolean, val unitStrength: Int, val unitReady: Boolean, val blockTree: Boolean, val unitKind: UnitKind, val turnsLeft: Int,
     )
 
     private class ProvinceState(val hexes: List<Pair<Int, Int>>, val money: Int)
@@ -22,7 +22,7 @@ class Snapshot private constructor(
             hex.objectInside = s.obj
             hex.unit = null
             hex.blockToTreeFromExpanding = s.blockTree
-            if (s.unitStrength > 0) game.putUnit(hex, s.unitStrength, s.unitReady, s.unitKind, s.turnsLeft)
+            if (s.hasUnit) game.putUnit(hex, s.unitStrength, s.unitReady, s.unitKind, s.turnsLeft)
         }
         game.provinces.clear()
         for (p in provinceStates) {
@@ -36,7 +36,7 @@ class Snapshot private constructor(
             val hexes = game.field.activeHexes.map {
                 HexState(
                     it.index1, it.index2, it.fraction, it.objectInside,
-                    it.unit?.strength ?: 0, it.unit?.isReadyToMove ?: false, it.blockToTreeFromExpanding,
+                    it.unit != null, it.unit?.strength ?: 0, it.unit?.isReadyToMove ?: false, it.blockToTreeFromExpanding,
                     it.unit?.kind ?: UnitKind.SOLDIER, it.unit?.turnsLeft ?: -1,
                 )
             }

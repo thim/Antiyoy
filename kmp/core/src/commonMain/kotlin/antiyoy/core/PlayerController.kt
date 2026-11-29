@@ -3,7 +3,7 @@ package antiyoy.core
 enum class BuildAction(val unitStrength: Int, val unitKind: UnitKind? = null) {
     UNIT_1(1, UnitKind.SOLDIER), UNIT_2(2, UnitKind.SOLDIER), UNIT_3(3, UnitKind.SOLDIER), UNIT_4(4, UnitKind.SOLDIER),
     SCOUT(Rules.SCOUT_STRENGTH, UnitKind.SCOUT), MERCENARY(Rules.MERCENARY_STRENGTH, UnitKind.MERCENARY),
-    ARCHER(1, UnitKind.ARCHER),
+    ARCHER(1, UnitKind.ARCHER), MONK(Rules.MONK_STRENGTH, UnitKind.MONK),
     TOWER(0), STRONG_TOWER(0), WALL(0), FARM(0), TREE(0);
 
     val isUnit get() = unitKind != null
@@ -176,7 +176,12 @@ class PlayerController(val game: Game) {
     private fun selectUnit(unit: GameUnit) {
         selectedUnit = unit
         buildAction = null
-        showMoveZone(game.detectMoveZone(unit))
+        val zone = game.detectMoveZone(unit)
+        for (h in game.conversionTargets(unit)) {
+            h.inMoveZone = true
+            zone.add(h)
+        }
+        showMoveZone(zone)
     }
 
     private fun showMoveZone(zone: List<Hex>) {
@@ -201,6 +206,7 @@ class PlayerController(val game: Game) {
     private fun applyUnitMove(unit: GameUnit, target: Hex) {
         val province = selectedProvince
         recordAction {
+            if (unit.kind == UnitKind.MONK && !target.sameFraction(unit.currentHex)) return@recordAction game.convertUnit(unit, target)
             val before = unit.currentHex
             val hadUnit = target.unit
             game.moveUnit(unit, target, province)

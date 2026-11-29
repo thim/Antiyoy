@@ -21,7 +21,7 @@ class GameTest {
         }
         for (u in game.units) {
             assertTrue(u.currentHex.unit === u, "unit not on its hex: $u")
-            assertTrue(u.strength in 1..4)
+            assertTrue(u.strength in 0..4)
         }
         val onField = game.field.activeHexes.count { it.unit != null }
         assertEquals(game.units.size, onField, "unit list out of sync")

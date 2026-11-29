@@ -20,6 +20,7 @@ class Assets private constructor(
     val archer: BmpSlice,
     val scout: BmpSlice,
     val mercenary: BmpSlice,
+    val monk: BmpSlice,
     /** Index = mercenary turns left (1..3); index 0 unused. */
     val timers: List<BmpSlice>,
     val undo: BmpSlice,
@@ -94,6 +95,7 @@ class Assets private constructor(
                 archer = bmp("fe/archer.png").slice(),
                 scout = bmp("fe/scout.png").slice(),
                 mercenary = bmp("fe/mercenary.png").slice(),
+                monk = bmp("fe/monk.png").slice(),
                 timers = (0..3).map { bmp("ui/timer_${it.coerceAtLeast(1)}.png").slice() },
                 undo = bmp("ui/undo.png").slice(),
                 strongTowers = (0 until COLORS).map { bmp("fe/strong_tower_$it.png").slice() },

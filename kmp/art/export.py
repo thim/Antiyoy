@@ -5,7 +5,7 @@ Usage: python3 kmp/art/export.py   (needs rsvg-convert)
 import math, os, subprocess, sys
 sys.path.insert(0, os.path.dirname(__file__))
 from sprites import *
-from sprites_extra import archer, wall, scout, mercenary
+from sprites_extra import archer, wall, scout, mercenary, monk
 
 OUT = os.path.join(os.path.dirname(__file__), '..', 'resources')
 SPRITE_PX = 256
@@ -50,6 +50,7 @@ def main():
     sprite(archer(), f'{OUT}/fe/archer.png')
     sprite(scout(), f'{OUT}/fe/scout.png')
     sprite(mercenary(), f'{OUT}/fe/mercenary.png')
+    sprite(monk(), f'{OUT}/fe/monk.png')
     for v in (1, 2, 3):
         sprite(farm(v), f'{OUT}/fe/farm{v}.png')
     sprite(pine(), f'{OUT}/fe/pine.png')
