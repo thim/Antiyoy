@@ -63,6 +63,15 @@ Os diretórios de distribuição são estáticos: sirva com qualquer servidor HT
   As opções do menu também ficam salvas.
 - **Segurar um botão de construção** (ou clicar com o botão direito) abre um painel com custo, manutenção e regra da peça.
 
+## Regras novas (não existem no original)
+
+Ligadas junto com as peças novas pela opção **Novidades** do menu; o modo clássico desliga tudo.
+
+| Regra | Como funciona |
+| --- | --- |
+| Saque da capital | Quem toma o castelo inimigo leva metade do dinheiro daquela província. Aparece um "Saque! +N" dourado sobre a casa. |
+| Inverno | A cada 8 rodadas, as 2 últimas são inverno: fazendas rendem +2 em vez de +4 e as árvores não se espalham. O mapa fica esbranquiçado e um floco de neve aparece no topo; um turno antes, o aviso "O inverno chega no próximo turno". |
+
 ## Peças novas (não existem no original)
 
 | Peça | Custo | Manutenção | Regra |

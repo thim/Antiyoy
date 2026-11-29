@@ -131,10 +131,19 @@ UNDO = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">'
         '<path d="M30 38 H62 Q82 38 82 58 Q82 78 62 78 H40" stroke="#ffffff" stroke-width="10" fill="none" stroke-linecap="round" stroke-linejoin="round"/>'
         '<path d="M42 18 L20 38 L42 58Z" fill="#ffffff" stroke="#ffffff" stroke-width="6" stroke-linejoin="round"/></svg>')
 
+# snowflake for winter (top bar)
+SNOW = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><g transform="translate(50 50)">'
+        + ''.join(f'<g transform="rotate({a})"><path d="M0 -40 V40 M0 -26 L-10 -36 M0 -26 L10 -36 M0 26 L-10 36 M0 26 L10 36" '
+                  f'stroke="#2b6a99" stroke-width="13" stroke-linecap="round" fill="none"/></g>' for a in (0, 60, 120))
+        + ''.join(f'<g transform="rotate({a})"><path d="M0 -40 V40 M0 -26 L-10 -36 M0 -26 L10 -36 M0 26 L-10 36 M0 26 L10 36" '
+                  f'stroke="#ffffff" stroke-width="6.5" stroke-linecap="round" fill="none"/></g>' for a in (0, 60, 120))
+        + '</g></svg>')
+
 def ui_icons():
     for n in (1, 2, 3):
         write_png(timer_svg(n), f'{OUT}/ui/timer_{n}.png', 64, 64)
     write_png(UNDO, f'{OUT}/ui/undo.png', 96, 96)
+    write_png(SNOW, f'{OUT}/ui/snow.png', 96, 96)
 
 if __name__ == '__main__':
     main()

@@ -22,6 +22,9 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
     private val background = image(assets.background)
     private val world = container()
     private val hexLayer = world.container()
+
+    /** Pale veil over every tile while it is winter. */
+    private val snowLayer = world.container().also { it.alpha = 0.32 }
     private val overlayLayer = world.container()
     private val borderLayer = world.container()
     private val objectLayer = world.container()
@@ -55,6 +58,7 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
     // --- HUD views
     private lateinit var turnChip: Image
     private lateinit var turnText: Text
+    private lateinit var snowIcon: Image
     private lateinit var moneyText: Text
     private lateinit var infoText: Text
     private val buildButtons = HashMap<BuildAction, UiButton>()
@@ -80,6 +84,11 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
             override fun onUnitBuilt(hex: Hex, strength: Int, attack: Boolean) {
                 if (game.isPlayerTurn()) assets.play(if (attack) "attack" else "build")
             }
+
+            override fun onCapitalPlundered(hex: Hex, amount: Int, victim: Int) {
+                showFloatingText(hex, "${Str.PLUNDER} +$amount")
+                if (game.isPlayerTurn() || game.isPlayerTurn(victim)) assets.play("coin")
+            }
         }
         buildStaticField()
         onStageResized { w, h -> layout(w.toDouble(), h.toDouble()) }
@@ -100,11 +109,17 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
                 size(Size(2 * tileR, 2 * tileR * assets.hexAspect))
                 xy(hex.x - tileR, toWorldY(hex.y) - HALF_SQRT3 * tileR)
             }
+            snowLayer.image(assets.whiteHex) {
+                size(Size(2 * tileR, 2 * tileR * assets.hexAspect))
+                xy(hex.x - tileR, toWorldY(hex.y) - HALF_SQRT3 * tileR)
+            }
         }
+        snowLayer.visible = game.isWinter
     }
 
     private fun refreshField() {
         for ((hex, img) in hexImages) img.bitmap = assets.hexFor(hex.fraction)
+        snowLayer.visible = game.isWinter
         refreshBorders()
         refreshObjects()
         syncUnits()
@@ -330,6 +345,12 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
             xy(topBarH * 0.2, topBarH * 0.15)
         }
         turnText = hud.text("", 22 * ui, Colors.WHITE, font, TextAlignment.MIDDLE_LEFT) { xy(topBarH * 1.05, topBarH / 2) }
+        // winter: a snowflake on the turn chip
+        snowIcon = hud.image(assets.snow) {
+            size(Size(topBarH * 0.42, topBarH * 0.42))
+            xy(topBarH * 0.52, topBarH * 0.5)
+            visible = game.isWinter
+        }
         val coinX = maxOf(w * 0.36, topBarH * 1.05 + 110 * ui)
         hud.image(assets.coin) {
             size(Size(topBarH * 0.55, topBarH * 0.55))
@@ -465,9 +486,36 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
         }
     }
 
+    /** Gold text that rises and fades over a hex (capital plunder). */
+    private fun showFloatingText(hex: Hex, text: String) {
+        val hs = game.field.hexSize
+        val t = unitLayer.text(text, 0.72 * hs, RGBA(0xff, 0xd4, 0x5a), font, TextAlignment.BOTTOM_CENTER) {
+            xy(hex.x.toDouble(), toWorldY(hex.y) - 0.9 * hs)
+        }
+        val shadow = unitLayer.text(text, 0.72 * hs, RGBA(0x40, 0x28, 0x00, 0xC0), font, TextAlignment.BOTTOM_CENTER) {
+            xy(hex.x.toDouble() + 0.04 * hs, toWorldY(hex.y) - 0.86 * hs)
+        }
+        shadow.zIndex = -1.0
+        t.zIndex = 1.0
+        var age = 0.0
+        t.addUpdater { dt ->
+            age += dt.seconds
+            val k = (age / 1.8).coerceAtMost(1.0)
+            t.y -= dt.seconds * 0.5 * hs
+            shadow.y = t.y + 0.04 * hs
+            t.alpha = 1.0 - k * k
+            shadow.alpha = t.alpha * 0.75
+            if (k >= 1.0) {
+                t.removeFromParent()
+                shadow.removeFromParent()
+            }
+        }
+    }
+
     private fun refreshHud() {
         if (!::endTurnButton.isInitialized) return
         turnChip.bitmap = assets.hexFor(game.turn)
+        snowIcon.visible = game.isWinter
         turnText.text = "${Str.TURN} ${game.turnsMade + 1}"
         val p = controller.selectedProvince
         if (p != null && game.provinces.contains(p)) {
@@ -476,7 +524,12 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
             infoText.text = ""
         } else {
             moneyText.text = "—"
-            infoText.text = if (controller.isActive) Str.TAP_PROVINCE else ""
+            infoText.text = when {
+                !controller.isActive -> ""
+                game.isWinter && game.winterRoundsLeft == Rules.WINTER_LENGTH -> Str.WINTER_NOW
+                game.roundsUntilWinter == 1 -> Str.WINTER_NEXT
+                else -> Str.TAP_PROVINCE
+            }
         }
         val active = controller.isActive
         for ((a, b) in buildButtons) {

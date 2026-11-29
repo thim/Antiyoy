@@ -30,8 +30,11 @@ object Str {
     const val SOUND_ON = "Som: sim"
     const val SOUND_OFF = "Som: não"
     const val HINT = "Arraste para mover o mapa · pinça, roda ou +/− para zoom"
-    const val NEW_PIECES_ON = "Peças novas: sim"
-    const val NEW_PIECES_OFF = "Peças novas: não (clássico)"
+    const val NEW_PIECES_ON = "Novidades: sim"
+    const val NEW_PIECES_OFF = "Novidades: não (clássico)"
+    const val WINTER_NOW = "Inverno: fazendas rendem metade, árvores param"
+    const val WINTER_NEXT = "O inverno chega no próximo turno"
+    const val PLUNDER = "Saque!"
     const val PRICE = "Custo"
     const val UPKEEP = "Manutenção"
     const val PER_TURN = "por turno"
@@ -52,7 +55,7 @@ object Str {
         antiyoy.core.BuildAction.TOWER -> "Torre" to "Defesa 2 na própria casa e nas vizinhas. Segura camponeses e lanceiros."
         antiyoy.core.BuildAction.STRONG_TOWER -> "Torre forte" to "Defesa 3 na própria casa e nas vizinhas; só o cavaleiro passa. Pode ser erguida sobre uma torre."
         antiyoy.core.BuildAction.WALL -> "Muralha" to "Defesa 2 só na própria casa; não protege as vizinhas. Barata e sem manutenção."
-        antiyoy.core.BuildAction.FARM -> "Fazenda" to "Rende +4 por turno. Precisa ficar ao lado do castelo ou de outra fazenda; cada nova custa 2 a mais."
+        antiyoy.core.BuildAction.FARM -> "Fazenda" to "Rende +4 por turno (+2 no inverno). Precisa ficar ao lado do castelo ou de outra fazenda; cada nova custa 2 a mais."
         antiyoy.core.BuildAction.TREE -> "Árvore" to "Planta uma árvore."
     }
 

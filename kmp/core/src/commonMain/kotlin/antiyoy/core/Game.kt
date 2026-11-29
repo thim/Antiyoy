@@ -16,6 +16,8 @@ data class GameConfig(
     val genProvinces: Int = 0,
     /** Port extensions (wall, archer, scout, mercenary, monk) on; off = the original rules. The AI follows it too. */
     val newPieces: Boolean = true,
+    /** Capital plunder and winter (port extensions). Off in classic mode. */
+    val newRules: Boolean = newPieces,
 ) {
     init {
         require(fractionsQuantity in 2..Rules.MAX_PLAYABLE_FRACTIONS) { "fractionsQuantity must be 2..${Rules.MAX_PLAYABLE_FRACTIONS}" }
@@ -30,6 +32,9 @@ interface GameListener {
     fun onUnitBuilt(hex: Hex, strength: Int, attack: Boolean) {}
     fun onTurnStarted(fraction: Int) {}
     fun onGameEnded(winner: Int) {}
+
+    /** [amount] gold went from the castle's province to the attacker that took [hex]. */
+    fun onCapitalPlundered(hex: Hex, amount: Int, victim: Int) {}
 }
 
 /**
@@ -164,8 +169,34 @@ class Game(val config: GameConfig) {
 
     fun getHexIncome(hex: Hex): Int {
         if (hex.containsTree()) return 0
-        if (hex.objectInside == Obj.FARM) return Rules.FARM_INCOME + 1
+        if (hex.objectInside == Obj.FARM) return 1 + if (isWinter) Rules.WINTER_FARM_INCOME else Rules.FARM_INCOME
         return 1
+    }
+
+    /** Winter: farms yield half and trees don't spread. Derived from the round, so saves need nothing extra. */
+    val isWinter: Boolean
+        get() = config.newRules && turnsMade % Rules.SEASON_LENGTH >= Rules.SEASON_LENGTH - Rules.WINTER_LENGTH
+
+    /** Rounds until the next winter starts (0 while it is winter). */
+    val roundsUntilWinter: Int
+        get() = if (isWinter) 0 else Rules.SEASON_LENGTH - Rules.WINTER_LENGTH - turnsMade % Rules.SEASON_LENGTH
+
+    /** Rounds of winter left, counting the current one (0 when it isn't winter). */
+    val winterRoundsLeft: Int
+        get() = if (isWinter) Rules.SEASON_LENGTH - turnsMade % Rules.SEASON_LENGTH else 0
+
+    /**
+     * Taking an enemy castle loots half of that province's money into the attacker's province. Call before the hex
+     * changes hands (the castle is still there).
+     */
+    private fun plunderIfCapital(target: Hex, attacker: Province) {
+        if (!config.newRules || target.objectInside != Obj.TOWN || target.isNeutral || target.sameFraction(attacker)) return
+        val victim = getProvinceByHex(target) ?: return
+        val loot = maxOf(0, victim.money) / Rules.PLUNDER_DIVISOR
+        if (loot <= 0) return
+        victim.money -= loot
+        attacker.money += loot
+        listener?.onCapitalPlundered(target, loot, victim.fraction)
     }
 
     fun getHexTax(hex: Hex): Int {
@@ -426,6 +457,7 @@ class Game(val config: GameConfig) {
                 unit = hex.unit!!
             }
         } else {
+            plunderIfCapital(hex, province)
             setHexFraction(hex, province.fraction) // must be called before object in hex destroyed
             unit = addUnit(hex, s, kind)
             unit.isReadyToMove = false
@@ -554,6 +586,7 @@ class Game(val config: GameConfig) {
         } else {
             if (!unit.canConquer) return
             if (!canUnitAttackHex(unit.strength, target) || unitProvince == null) return
+            plunderIfCapital(target, unitProvince)
             setHexFraction(target, turn) // must be called before object in hex destroyed
             cleanOutHex(target)
             unitMoveToHex(unit, target)
@@ -590,7 +623,7 @@ class Game(val config: GameConfig) {
     private fun turnStartActions() {
         if (isCurrentTurn(0)) {
             turnsMade++
-            expandTrees()
+            if (!isWinter) expandTrees()
         }
         dismissMercenaries()
         prepareCertainUnitsToMove()

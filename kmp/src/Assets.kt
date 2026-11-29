@@ -24,6 +24,7 @@ class Assets private constructor(
     /** Index = mercenary turns left (1..3); index 0 unused. */
     val timers: List<BmpSlice>,
     val undo: BmpSlice,
+    val snow: BmpSlice,
     private val strongTowers: List<BmpSlice>,
     val farms: List<BmpSlice>,
     val pine: BmpSlice,
@@ -98,6 +99,7 @@ class Assets private constructor(
                 monk = bmp("fe/monk.png").slice(),
                 timers = (0..3).map { bmp("ui/timer_${it.coerceAtLeast(1)}.png").slice() },
                 undo = bmp("ui/undo.png").slice(),
+                snow = bmp("ui/snow.png").slice(),
                 strongTowers = (0 until COLORS).map { bmp("fe/strong_tower_$it.png").slice() },
                 farms = (1..3).map { bmp("fe/farm$it.png").slice() },
                 pine = bmp("fe/pine.png").slice(),

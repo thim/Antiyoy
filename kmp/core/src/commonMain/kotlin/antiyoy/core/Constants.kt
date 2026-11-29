@@ -56,6 +56,16 @@ object Rules {
     /** A mercenary fights during the turn it is hired and the next two, then leaves. */
     const val MERCENARY_TURNS = 3
 
+    /** Taking an enemy castle takes this share of that province's money (port extension). */
+    const val PLUNDER_DIVISOR = 2
+
+    /** Seasons (port extension): every [SEASON_LENGTH] rounds the last [WINTER_LENGTH] are winter. */
+    const val SEASON_LENGTH = 8
+    const val WINTER_LENGTH = 2
+
+    /** In winter a farm yields half of [FARM_INCOME] on top of the hex's 1. */
+    const val WINTER_FARM_INCOME = FARM_INCOME / 2
+
     /** Defense a wall gives to its own hex. */
     const val WALL_DEFENSE = 2
 
