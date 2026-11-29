@@ -44,7 +44,9 @@ class AiEasy(game: Game, fraction: Int) : ArtificialIntelligence(game, fraction)
 }
 
 /** Port of ai.AiNormalGenericRules. */
-class AiNormal(game: Game, fraction: Int) : ArtificialIntelligenceGeneric(game, fraction) {
+class AiNormal(game: Game, fraction: Int, newPieces: Boolean = true) : ArtificialIntelligenceGeneric(game, fraction, newPieces) {
+    override val defenseLevel = 1
+
     override fun makeMove() {
         moveUnits()
         spendMoneyAndMergeUnits()
@@ -70,7 +72,9 @@ class AiNormal(game: Game, fraction: Int) : ArtificialIntelligenceGeneric(game, 
 }
 
 /** Port of ai.AiHardGenericRules. */
-class AiHard(game: Game, fraction: Int) : ArtificialIntelligenceGeneric(game, fraction) {
+class AiHard(game: Game, fraction: Int, newPieces: Boolean = true) : ArtificialIntelligenceGeneric(game, fraction, newPieces) {
+    override val defenseLevel = 2
+
     override fun makeMove() {
         moveUnits()
         spendMoneyAndMergeUnits()
@@ -90,7 +94,9 @@ class AiHard(game: Game, fraction: Int) : ArtificialIntelligenceGeneric(game, fr
 }
 
 /** Port of ai.AiExpertGenericRules. */
-open class AiExpert(game: Game, fraction: Int) : ArtificialIntelligenceGeneric(game, fraction) {
+open class AiExpert(game: Game, fraction: Int, newPieces: Boolean = true) : ArtificialIntelligenceGeneric(game, fraction, newPieces) {
+    override val defenseLevel = 2
+
     override fun makeMove() {
         moveUnits()
         spendMoneyAndMergeUnits()
@@ -228,7 +234,7 @@ open class AiExpert(game: Game, fraction: Int) : ArtificialIntelligenceGeneric(g
 }
 
 /** Port of ai.AiBalancerGenericRules. */
-class AiBalancer(game: Game, fraction: Int) : AiExpert(game, fraction) {
+class AiBalancer(game: Game, fraction: Int, newPieces: Boolean = true) : AiExpert(game, fraction, newPieces) {
     private var playerHexCount = IntArray(0)
 
     override fun makeMove() {
@@ -256,7 +262,7 @@ class AiBalancer(game: Game, fraction: Int) : AiExpert(game, fraction) {
     private fun killRedundantUnits(province: Province) {
         var guard = 0
         while (province.money >= Rules.PRICE_UNIT && province.profit >= 0 && guard++ < 100) {
-            val unit = province.hexList.mapNotNull { it.unit }.filter { it.strength != 4 }.maxByOrNull { it.strength } ?: break
+            val unit = province.hexList.mapNotNull { it.unit }.filter { it.strength != 4 && it.canMerge }.maxByOrNull { it.strength } ?: break
             if (!canProvinceBuildUnit(province, 1)) break
             if (!game.buildUnit(province, unit.currentHex, 1)) break
         }

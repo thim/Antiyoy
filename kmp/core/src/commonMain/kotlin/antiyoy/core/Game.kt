@@ -65,7 +65,7 @@ class Game(val config: GameConfig) {
     val boundWidth: Float
     val boundHeight: Float
 
-    private val ais: List<ArtificialIntelligence>
+    private val ais: MutableList<ArtificialIntelligence>
 
     init {
         val w = VirtualScreen.WIDTH
@@ -77,7 +77,7 @@ class Game(val config: GameConfig) {
             LevelSize.HUGE -> { boundWidth = 3 * w; boundHeight = 3 * h }
             else -> error("Unknown level size ${config.levelSize}")
         }
-        ais = (0 until fractionsQuantity).map { createAi(this, it, config.difficulty) }
+        ais = (0 until fractionsQuantity).map { createAi(this, it, config.difficulty) }.toMutableList()
     }
 
     fun notifyChanged() {
@@ -607,6 +607,11 @@ class Game(val config: GameConfig) {
     fun currentHumanIsEliminated() = isPlayerTurn() && numberOfProvincesWithFraction(turn) == 0
 
     fun isFractionAlive(fraction: Int) = numberOfProvincesWithFraction(fraction) > 0
+
+    /** Test seam: swap one fraction's AI (used to compare AI versions against each other). */
+    internal fun replaceAi(fraction: Int, ai: ArtificialIntelligence) {
+        ais[fraction] = ai
+    }
 
     // ---------------------------------------------------------------- snapshots (undo)
 

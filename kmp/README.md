@@ -62,8 +62,15 @@ Os diretórios de distribuição são estáticos: sirva com qualquer servidor HT
 | Muralha | 8 | 0 | Defesa 2 só no próprio hexágono; não protege os vizinhos. |
 | Arqueiro | 15 | 3 | Força 1. Não conquista nem se funde. Soma +1 à defesa do próprio hexágono e dos vizinhos da mesma cor (não acumula). |
 
-A IA ainda não compra essas peças, mas respeita as regras delas. Os desenhos das outras peças
-propostas estão em `art/sprites_extra.py`.
+A IA usa as duas na defesa (`core/.../ai/DefensePlanner.kt`): calcula a ameaça de cada hexágono
+(a maior unidade inimiga a até 2 casas), constrói muralhas onde camponês ou lanceiro passariam e
+contrata arqueiros onde eles bloqueiam ataques em vários hexágonos ao mesmo tempo. Fácil não usa;
+Normal só usa muralha; Difícil, Especialista e Balanceador usam as duas.
+
+Contra a IA original (3 reinos, 120 partidas por nível, a IA nova revezando de posição; empate seria 33%):
+Normal 37%, Difícil 53%, Especialista 43%, Balanceador 38% de vitórias. Ver `AiDefenseTest`.
+
+Os desenhos das outras peças propostas estão em `art/sprites_extra.py`.
 
 ## Ainda não portado
 

@@ -7,23 +7,39 @@ import antiyoy.core.Hex
 import antiyoy.core.Obj
 import antiyoy.core.Province
 import antiyoy.core.Rules
+import antiyoy.core.UnitKind
 
-fun createAi(game: Game, fraction: Int, difficulty: Int): ArtificialIntelligence = when (difficulty) {
+/**
+ * @param newPieces whether the AI may build walls and archers (port extensions). Off only to compare
+ * against the original behaviour.
+ */
+fun createAi(game: Game, fraction: Int, difficulty: Int, newPieces: Boolean = true): ArtificialIntelligence = when (difficulty) {
     Difficulty.EASY -> AiEasy(game, fraction)
-    Difficulty.NORMAL -> AiNormal(game, fraction)
-    Difficulty.HARD -> AiHard(game, fraction)
-    Difficulty.EXPERT -> AiExpert(game, fraction)
-    Difficulty.BALANCER -> AiBalancer(game, fraction)
+    Difficulty.NORMAL -> AiNormal(game, fraction, newPieces)
+    Difficulty.HARD -> AiHard(game, fraction, newPieces)
+    Difficulty.EXPERT -> AiExpert(game, fraction, newPieces)
+    Difficulty.BALANCER -> AiBalancer(game, fraction, newPieces)
     else -> AiEasy(game, fraction)
 }
 
 /** Port of ai.ArtificialIntelligence (+ ArtificialIntelligenceGeneric where noted). */
-abstract class ArtificialIntelligence(protected val game: Game, val fraction: Int) {
+abstract class ArtificialIntelligence(
+    protected val game: Game,
+    val fraction: Int,
+    protected val newPieces: Boolean = false,
+) {
     protected val random get() = game.random
+
+    /** 0: no walls or archers, 1: walls, 2: walls and archers. */
+    protected open val defenseLevel = 0
+    internal val defense = DefensePlanner(game, fraction)
     protected val nearbyProvinces = ArrayList<Province>()
     private val unitsReadyToMove = ArrayList<GameUnit>()
 
-    fun perform() = makeMove()
+    fun perform() {
+        defense.beginTurn()
+        makeMove()
+    }
 
     protected abstract fun makeMove()
 
@@ -46,6 +62,10 @@ abstract class ArtificialIntelligence(protected val game: Game, val fraction: In
             excludeFriendlyBuildingsFromMoveZone(moveZone)
             excludeFriendlyUnitsFromMoveZone(moveZone)
             if (moveZone.isEmpty()) continue
+            if (unit.kind == UnitKind.ARCHER) {
+                decideAboutArcher(unit, moveZone, game.getProvinceByHex(unit.currentHex))
+                continue
+            }
             decideAboutUnit(unit, moveZone, game.getProvinceByHex(unit.currentHex))
         }
     }
@@ -67,7 +87,7 @@ abstract class ArtificialIntelligence(protected val game: Game, val fraction: In
     protected fun moveAfkUnits() {
         updateUnitsReadyToMove()
         for (unit in unitsReadyToMove.toList()) {
-            if (!unit.isReadyToMove || !isAlive(unit)) continue
+            if (!unit.isReadyToMove || !isAlive(unit) || unit.kind == UnitKind.ARCHER) continue
             val province = game.getProvinceByHex(unit.currentHex) ?: continue
             if (province.hexList.size > 20) moveAfkUnit(province, unit)
         }
@@ -112,6 +132,31 @@ abstract class ArtificialIntelligence(protected val game: Game, val fraction: In
     protected open fun spendMoney(province: Province) {
         tryToBuildTowers(province)
         tryToBuildUnits(province)
+    }
+
+    // ------------------------------------------------------------------ walls and archers
+
+    /** Archers walk to where they block the most threats; they never attack. */
+    private fun decideAboutArcher(archer: GameUnit, zone: List<Hex>, province: Province?) {
+        if (!newPieces || defenseLevel < 2) return
+        val target = defense.betterArcherSpot(archer, zone) ?: return
+        game.moveUnit(archer, target, province)
+    }
+
+    protected fun tryToBuildDefenses(province: Province) {
+        if (!newPieces || defenseLevel == 0) return
+        var walls = 0
+        while (walls < MAX_WALLS_PER_TURN && province.money >= Rules.PRICE_WALL + WALL_RESERVE) {
+            val hex = defense.bestWallHex(province) ?: break
+            if (!game.buildWall(province, hex)) break
+            walls++
+        }
+        if (defenseLevel < 2) return
+        val (hex, score) = defense.bestArcherHex(province) ?: return
+        if (score < MIN_ARCHER_SCORE) return
+        if (province.money < Rules.PRICE_ARCHER) return
+        if (province.profit - Rules.TAX_ARCHER < 1) return // keep the province in the black
+        game.buildArcher(province, hex)
     }
 
     protected open fun tryToBuildTowers(province: Province) {
@@ -307,14 +352,22 @@ abstract class ArtificialIntelligence(protected val game: Game, val fraction: In
 
     protected fun howManyUnitsInProvince(province: Province) = province.hexList.count { it.containsUnit() }
 
+    companion object {
+        const val MAX_WALLS_PER_TURN = 2
+        const val WALL_RESERVE = 5
+        const val MIN_ARCHER_SCORE = 2
+    }
+
     override fun toString() = "[AI: $fraction]"
 }
 
 /** Port of ai.ArtificialIntelligenceGeneric: adds farms. */
-abstract class ArtificialIntelligenceGeneric(game: Game, fraction: Int) : ArtificialIntelligence(game, fraction) {
+abstract class ArtificialIntelligenceGeneric(game: Game, fraction: Int, newPieces: Boolean) :
+    ArtificialIntelligence(game, fraction, newPieces) {
 
     override fun spendMoney(province: Province) {
         tryToBuildTowers(province)
+        tryToBuildDefenses(province)
         tryToBuildFarms(province)
         tryToBuildUnits(province)
     }
