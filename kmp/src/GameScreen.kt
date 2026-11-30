@@ -85,6 +85,11 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
                 if (game.isPlayerTurn()) assets.play(if (attack) "attack" else "build")
             }
 
+            override fun onCatapultShot(from: Hex, target: Hex) {
+                showStone(from, target)
+                if (game.isPlayerTurn() || game.isPlayerTurn(target.fraction)) assets.play("attack")
+            }
+
             override fun onCapitalPlundered(hex: Hex, amount: Int, victim: Int) {
                 showFloatingText(hex, "${Str.PLUNDER} +$amount")
                 if (game.isPlayerTurn() || game.isPlayerTurn(victim)) assets.play("coin")
@@ -270,6 +275,7 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
         BuildAction.SCOUT -> assets.scout
         BuildAction.MERCENARY -> assets.mercenary
         BuildAction.MONK -> assets.monk
+        BuildAction.CATAPULT -> assets.catapult
         BuildAction.TREE -> assets.pine
         else -> assets.units[a.unitStrength - 1]
     }
@@ -279,6 +285,7 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
         UnitKind.SCOUT -> assets.scout
         UnitKind.MERCENARY -> assets.mercenary
         UnitKind.MONK -> assets.monk
+        UnitKind.CATAPULT -> assets.catapult
         UnitKind.SOLDIER -> assets.units[(unit.strength - 1).coerceIn(0, 3)]
     }
 
@@ -400,7 +407,7 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
         val extended = game.config.newPieces
         val units = listOf(
             BuildAction.UNIT_1, BuildAction.UNIT_2, BuildAction.UNIT_3, BuildAction.UNIT_4,
-            BuildAction.SCOUT, BuildAction.MERCENARY, BuildAction.ARCHER, BuildAction.MONK,
+            BuildAction.SCOUT, BuildAction.MERCENARY, BuildAction.ARCHER, BuildAction.MONK, BuildAction.CATAPULT,
         ).filter { extended || !it.isNewPiece }
         val buildings = listOf(BuildAction.TOWER, BuildAction.STRONG_TOWER, BuildAction.WALL, BuildAction.FARM)
             .filter { extended || !it.isNewPiece }
@@ -483,6 +490,36 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
             overlay?.removeFromParent()
             overlay = null
             it()
+        }
+    }
+
+    /** A stone flying in an arc from a catapult to its target, then a puff of dust. */
+    private fun showStone(from: Hex, target: Hex) {
+        val hs = game.field.hexSize
+        val x0 = from.x.toDouble(); val y0 = toWorldY(from.y) - 0.7 * hs
+        val x1 = target.x.toDouble(); val y1 = toWorldY(target.y) - 0.2 * hs
+        val peak = 0.6 * hs + 0.35 * kotlin.math.hypot(x1 - x0, y1 - y0)
+        val r = 0.13 * hs
+        val stone = unitLayer.circle(r, RGBA(0x8f, 0x96, 0x9c)) { anchor(0.5, 0.5); xy(x0, y0) }
+        stone.zIndex = 2.0
+        val flight = 0.55
+        var age = 0.0
+        stone.addUpdater { dt ->
+            age += dt.seconds
+            val k = (age / flight).coerceAtMost(1.0)
+            stone.xy(x0 + (x1 - x0) * k, y0 + (y1 - y0) * k - peak * 4 * k * (1 - k))
+            if (k >= 1.0) {
+                stone.removeFromParent()
+                val dust = unitLayer.circle(0.5 * hs, RGBA(0xd8, 0xc8, 0xa8, 0xC0)) { anchor(0.5, 0.5); xy(x1, y1) }
+                dust.zIndex = 2.0
+                var t = 0.0
+                dust.addUpdater { d ->
+                    t += d.seconds
+                    dust.scale = 0.6 + t * 1.6
+                    dust.alpha = (1.0 - t / 0.45).coerceAtLeast(0.0) * 0.75
+                    if (t >= 0.45) dust.removeFromParent()
+                }
+            }
         }
     }
 

@@ -35,6 +35,9 @@ interface GameListener {
 
     /** [amount] gold went from the castle's province to the attacker that took [hex]. */
     fun onCapitalPlundered(hex: Hex, amount: Int, victim: Int) {}
+
+    /** A catapult on [from] hit [target]. */
+    fun onCatapultShot(from: Hex, target: Hex) {}
 }
 
 /**
@@ -214,6 +217,7 @@ class Game(val config: GameConfig) {
         UnitKind.SCOUT -> Rules.TAX_SCOUT
         UnitKind.MERCENARY -> Rules.TAX_MERCENARY
         UnitKind.MONK -> Rules.TAX_MONK
+        UnitKind.CATAPULT -> Rules.TAX_CATAPULT
     }
 
     fun unitPrice(kind: UnitKind, strength: Int) = when (kind) {
@@ -222,6 +226,7 @@ class Game(val config: GameConfig) {
         UnitKind.SCOUT -> Rules.PRICE_SCOUT
         UnitKind.MERCENARY -> Rules.PRICE_MERCENARY
         UnitKind.MONK -> Rules.PRICE_MONK
+        UnitKind.CATAPULT -> Rules.PRICE_CATAPULT
     }
 
     /** Strength a unit of [kind] is hired with (soldiers choose theirs). */
@@ -231,6 +236,7 @@ class Game(val config: GameConfig) {
         UnitKind.SCOUT -> Rules.SCOUT_STRENGTH
         UnitKind.MERCENARY -> Rules.MERCENARY_STRENGTH
         UnitKind.MONK -> Rules.MONK_STRENGTH
+        UnitKind.CATAPULT -> Rules.CATAPULT_STRENGTH
     }
 
     fun canUnitAttackHex(unitStrength: Int, hex: Hex): Boolean {
@@ -504,6 +510,36 @@ class Game(val config: GameConfig) {
 
     fun buildMonk(province: Province, hex: Hex) = buildUnit(province, hex, 0, UnitKind.MONK)
 
+    fun buildCatapult(province: Province, hex: Hex) = buildUnit(province, hex, 0, UnitKind.CATAPULT)
+
+    /** Enemy hexes [catapult] can hit right now: 2..4 away, holding a unit or a tower, strong tower or wall. */
+    fun catapultTargets(catapult: GameUnit): List<Hex> {
+        if (catapult.kind != UnitKind.CATAPULT || !catapult.isReadyToMove || !isCurrentTurn(catapult.fraction)) return emptyList()
+        return field.activeHexes.filter { canCatapultHit(catapult, it) }
+    }
+
+    fun canCatapultHit(catapult: GameUnit, target: Hex): Boolean {
+        if (catapult.kind != UnitKind.CATAPULT || !catapult.isReadyToMove || !isCurrentTurn(catapult.fraction)) return false
+        if (!target.active || target.isNeutral || target.sameFraction(catapult.currentHex)) return false
+        val d = field.distance(catapult.currentHex, target)
+        if (d < Rules.CATAPULT_MIN_RANGE || d > Rules.CATAPULT_MAX_RANGE) return false
+        return target.unit != null || target.objectInside in CATAPULT_BUILDINGS
+    }
+
+    /**
+     * Shoots [target]: a unit there is destroyed and leaves a grave; a tower, strong tower or wall is knocked down.
+     * The hex keeps its owner. Uses up the catapult's turn.
+     */
+    fun fireCatapult(catapult: GameUnit, target: Hex): Boolean {
+        if (!canCatapultHit(catapult, target)) return false
+        val hadUnit = target.unit != null
+        cleanOutHex(target)
+        if (hadUnit) addSolidObject(target, Obj.GRAVE)
+        catapult.isReadyToMove = false
+        listener?.onCatapultShot(catapult.currentHex, target)
+        notifyChanged()
+        return true
+    }
     /** Enemy hexes next to [monk] whose unit it can convert right now. */
     fun conversionTargets(monk: GameUnit): List<Hex> {
         if (monk.kind != UnitKind.MONK || !monk.isReadyToMove) return emptyList()
@@ -757,3 +793,6 @@ class Game(val config: GameConfig) {
         fun create(config: GameConfig): Game = Game(config).also { it.generate() }
     }
 }
+
+/** What a catapult can knock down besides units. Castles and farms are out of reach. */
+val CATAPULT_BUILDINGS = setOf(Obj.TOWER, Obj.STRONG_TOWER, Obj.WALL)

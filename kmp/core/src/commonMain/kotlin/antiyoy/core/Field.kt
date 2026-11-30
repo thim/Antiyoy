@@ -39,6 +39,13 @@ class Field {
         return cells[i][j]
     }
 
+    /** Steps between two hexes on the axial grid, ignoring what lies between (water included). */
+    fun distance(a: Hex, b: Hex): Int {
+        val di = a.index1 - b.index1
+        val dj = a.index2 - b.index2
+        return (kotlin.math.abs(di) + kotlin.math.abs(dj) + kotlin.math.abs(di + dj)) / 2
+    }
+
     fun adjacentHex(hex: Hex, direction: Int): Hex {
         if (hex.isNullHex) return nullHex
         val i = hex.index1

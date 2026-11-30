@@ -31,6 +31,7 @@ object Rules {
     const val PRICE_SCOUT = 15
     const val PRICE_MERCENARY = 25
     const val PRICE_MONK = 15
+    const val PRICE_CATAPULT = 30
 
     const val FARM_INCOME = 4
     const val TREE_CUT_REWARD = 3
@@ -42,6 +43,7 @@ object Rules {
     const val TAX_SCOUT = 2
     const val TAX_MERCENARY = 0
     const val TAX_MONK = 2
+    const val TAX_CATAPULT = 6
 
     const val SCOUT_STRENGTH = 1
     const val SCOUT_MOVE_LIMIT = 7
@@ -52,6 +54,12 @@ object Rules {
 
     /** Strength of the enemy units a monk can convert. */
     const val MONK_CONVERTS_STRENGTH = 1
+
+    /** Catapult: no strength of its own, slow, and shoots only at range: neighbours are its blind spot. */
+    const val CATAPULT_STRENGTH = 0
+    const val CATAPULT_MOVE_LIMIT = 2
+    const val CATAPULT_MIN_RANGE = 2
+    const val CATAPULT_MAX_RANGE = 4
 
     /** A mercenary fights during the turn it is hired and the next two, then leaves. */
     const val MERCENARY_TURNS = 3

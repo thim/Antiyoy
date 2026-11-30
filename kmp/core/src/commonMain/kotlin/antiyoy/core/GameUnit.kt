@@ -19,6 +19,12 @@ enum class UnitKind(val canConquer: Boolean, val canMerge: Boolean, val moveLimi
 
     /** Strength 0, never conquers; once per turn converts an adjacent enemy unit of strength 1 (it changes side with its hex). */
     MONK(canConquer = false, canMerge = false, moveLimit = Rules.UNIT_MOVE_LIMIT),
+
+    /**
+     * Strength 0, never conquers, walks 2. Once per turn (instead of moving) it destroys an enemy unit, tower,
+     * strong tower or wall 2 to 4 hexes away. It can't hit its neighbours, so anything next to it attacks it freely.
+     */
+    CATAPULT(canConquer = false, canMerge = false, moveLimit = Rules.CATAPULT_MOVE_LIMIT),
 }
 
 /** A unit on the field. Port of gameplay.Unit, extended with [kind]. */

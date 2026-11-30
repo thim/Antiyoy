@@ -81,6 +81,7 @@ Ligadas junto com as peças novas pela opção **Novidades** do menu; o modo cl�
 | Batedor | 15 | 2 | Força 1. Anda até 7 casas e conquista, mas não se funde. |
 | Mercenário | 25 | 0 | Força 3. Conquista, não se funde e vai embora no início do 4º turno do dono (fica 3 turnos; o contador aparece no boneco). Sai sem deixar túmulo. |
 | Monge | 15 | 2 | Força 0 (qualquer inimigo toma a casa dele). Não conquista nem se funde. Uma vez por turno converte uma unidade inimiga vizinha de força 1: a unidade e a casa dela passam para o seu lado (a convertida só se mexe no turno seguinte). Gasta a jogada do monge. |
+| Catapulta | 30 | 6 | Força 0, anda 2 casas. Uma vez por turno, em vez de andar, destrói uma unidade (vira túmulo), torre, torre forte ou muralha inimiga a 2 a 4 casas. Não acerta as casas vizinhas, então quem chega perto a toma sem risco. A IA não compra, mas atira com as que tiver. |
 
 A IA usa muralha e arqueiro na defesa (`core/.../ai/DefensePlanner.kt`): calcula a ameaça de cada hexágono
 (a maior unidade inimiga a até 2 casas), constrói muralhas onde camponês ou lanceiro passariam e

@@ -62,6 +62,10 @@ abstract class ArtificialIntelligence(
                 decideAboutMonk(unit)
                 continue
             }
+            if (unit.kind == UnitKind.CATAPULT) {
+                decideAboutCatapult(unit)
+                continue
+            }
             val moveZone = game.detectMoveZone(unit)
             excludeFriendlyBuildingsFromMoveZone(moveZone)
             excludeFriendlyUnitsFromMoveZone(moveZone)
@@ -161,6 +165,18 @@ abstract class ArtificialIntelligence(
         val zone = game.detectMoveZone(monk).filter { it.sameFraction(monk.currentHex) && it.isFree() }
         val spot = zone.firstOrNull { h -> (0 until 6).any { isConvertible(h.adjacent(it)) } } ?: return
         game.moveUnit(monk, spot, province)
+    }
+
+    /** Shoots the most valuable target in range (strongest unit, then strong tower, tower, wall); never moves. */
+    private fun decideAboutCatapult(catapult: GameUnit) {
+        val best = game.catapultTargets(catapult).maxByOrNull { h ->
+            h.unit?.let { 10 + it.strength } ?: when (h.objectInside) {
+                Obj.STRONG_TOWER -> 8
+                Obj.TOWER -> 6
+                else -> 4
+            }
+        } ?: return
+        game.fireCatapult(catapult, best)
     }
 
     private fun isConvertible(h: Hex): Boolean {

@@ -52,6 +52,7 @@ object Str {
         antiyoy.core.BuildAction.MERCENARY -> "Mercenário" to "Força 3 e sem manutenção. Conquista, não se junta a ninguém e vai embora depois de 3 turnos (o número no boneco)."
         antiyoy.core.BuildAction.ARCHER -> "Arqueiro" to "Força 1. Não conquista. Soma +1 à defesa da casa dele e das vizinhas da mesma cor (não acumula com outro arqueiro)."
         antiyoy.core.BuildAction.MONK -> "Monge" to "Força 0: qualquer inimigo toma a casa dele. Não conquista. Uma vez por turno converte um inimigo vizinho de força 1, que passa para o seu lado junto com a casa."
+        antiyoy.core.BuildAction.CATAPULT -> "Catapulta" to "Força 0 e anda só 2 casas. Uma vez por turno, em vez de andar, destrói uma unidade (vira túmulo), torre, torre forte ou muralha inimiga a 2 a 4 casas. Não acerta as vizinhas: quem chega perto a toma sem risco."
         antiyoy.core.BuildAction.TOWER -> "Torre" to "Defesa 2 na própria casa e nas vizinhas. Segura camponeses e lanceiros."
         antiyoy.core.BuildAction.STRONG_TOWER -> "Torre forte" to "Defesa 3 na própria casa e nas vizinhas; só o cavaleiro passa. Pode ser erguida sobre uma torre."
         antiyoy.core.BuildAction.WALL -> "Muralha" to "Defesa 2 só na própria casa; não protege as vizinhas. Barata e sem manutenção."

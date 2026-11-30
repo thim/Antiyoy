@@ -89,6 +89,30 @@ def monk():
         '<circle cx="66" cy="60" r="4" fill="' + SKIN + '"/>')
 
 
+
+def catapult():
+    """Wooden siege engine: low frame on wheels, a throwing arm cocked back with a stone in its cup. No pips: strength 0."""
+    wood, wood_d = '#a8743f', '#7d5228'
+    wheel = lambda x: (f'<circle cx="{x}" cy="81" r="8" fill="#5e3f22"/><circle cx="{x}" cy="81" r="5.2" fill="{wood}"/>'
+                       f'<path d="M{x - 5} 81 H{x + 5} M{x} 76 V86" stroke="#5e3f22" stroke-width="1.6"/><circle cx="{x}" cy="81" r="1.8" fill="#3e2a16"/>')
+    return (shadow(28) +
+        # base frame
+        f'<rect x="20" y="68" width="60" height="9" rx="2" fill="{wood}"/><rect x="58" y="68" width="22" height="9" rx="2" fill="{wood_d}"/>'
+        # A-frame uprights and the axle
+        f'<path d="M40 70 L50 44 L60 70" stroke="{wood_d}" stroke-width="5" fill="none" stroke-linejoin="round"/>'
+        f'<path d="M36 70 L46 44" stroke="{wood}" stroke-width="5" stroke-linecap="round"/>'
+        '<circle cx="48" cy="45" r="3.4" fill="#5e3f22"/>'
+        # throwing arm, cocked back towards the lower left, with the cup and a stone
+        f'<path d="M48 45 L76 32" stroke="{wood}" stroke-width="4.2" stroke-linecap="round"/>'
+        f'<path d="M48 45 L28 58" stroke="{wood_d}" stroke-width="4.2" stroke-linecap="round"/>'
+        '<path d="M70 27 Q77 36 84 30" stroke="#5e3f22" stroke-width="3" fill="none" stroke-linecap="round"/>'
+        '<circle cx="77" cy="27" r="6" fill="#9aa0a6"/><path d="M77 21 A6 6 0 0 1 77 33Z" fill="#7d838a"/><circle cx="75" cy="25" r="1.6" fill="#c3c8cd"/>'
+        # rope and counterweight crate
+        '<path d="M28 58 V64" stroke="#d8c08a" stroke-width="1.6"/>'
+        f'<rect x="22" y="58" width="12" height="10" rx="1.5" fill="{wood_d}"/><path d="M22 63 H34" stroke="#5e3f22" stroke-width="1"/>'
+        + wheel(30) + wheel(70))
+
+
 # ------------------------------------------------------------------ buildings
 
 def wall():
