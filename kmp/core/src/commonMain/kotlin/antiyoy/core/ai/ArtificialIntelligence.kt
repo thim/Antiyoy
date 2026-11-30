@@ -66,6 +66,7 @@ abstract class ArtificialIntelligence(
                 decideAboutCatapult(unit)
                 continue
             }
+            if (unit.kind == UnitKind.SHIELD) continue // holds its cover where it was placed
             val moveZone = game.detectMoveZone(unit)
             excludeFriendlyBuildingsFromMoveZone(moveZone)
             excludeFriendlyUnitsFromMoveZone(moveZone)

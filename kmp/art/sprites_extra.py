@@ -90,6 +90,25 @@ def monk():
 
 
 
+def shield_bearer():
+    """Holds a tall pavise in front of him: it covers his hex and the neighbours against catapults."""
+    wood, wood_d = '#b88a52', '#8f6638'
+    return (shadow(19) +
+        body('#5d6f84', legs='#3f4652') + head(40) +
+        # round iron helmet
+        '<path d="M40 38 Q40 28 50 28 Q60 28 60 38Z" fill="#9aa5af"/><path d="M50 28 Q60 28 60 38 H50Z" fill="#7d8893"/>'
+        '<rect x="38" y="36" width="24" height="3" rx="1.5" fill="#6b7581"/>'
+        # tall pavise on his right (viewer's right), planted on the ground
+        f'<path d="M56 46 Q66 42 76 46 V82 Q66 90 56 82Z" fill="{wood}"/>'
+        f'<path d="M66 44 Q71 44 76 46 V82 Q71 86 66 87Z" fill="{wood_d}"/>'
+        '<path d="M56 46 Q66 42 76 46 V82 Q66 90 56 82Z" fill="none" stroke="#6b4a26" stroke-width="2"/>'
+        # painted band and boss
+        '<path d="M56 60 H76 V68 H56Z" fill="#e8e2d0" opacity=".9"/>'
+        '<circle cx="66" cy="64" r="3.4" fill="#9aa5af" stroke="#6b7581" stroke-width="1"/>'
+        '<circle cx="57" cy="62" r="4" fill="' + SKIN + '"/>'
+        + pips(1))
+
+
 def catapult():
     """Wooden siege engine: low frame on wheels, a throwing arm cocked back with a stone in its cup. No pips: strength 0."""
     wood, wood_d = '#a8743f', '#7d5228'

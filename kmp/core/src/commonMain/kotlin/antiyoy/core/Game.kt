@@ -218,6 +218,7 @@ class Game(val config: GameConfig) {
         UnitKind.MERCENARY -> Rules.TAX_MERCENARY
         UnitKind.MONK -> Rules.TAX_MONK
         UnitKind.CATAPULT -> Rules.TAX_CATAPULT
+        UnitKind.SHIELD -> Rules.TAX_SHIELD
     }
 
     fun unitPrice(kind: UnitKind, strength: Int) = when (kind) {
@@ -227,6 +228,7 @@ class Game(val config: GameConfig) {
         UnitKind.MERCENARY -> Rules.PRICE_MERCENARY
         UnitKind.MONK -> Rules.PRICE_MONK
         UnitKind.CATAPULT -> Rules.PRICE_CATAPULT
+        UnitKind.SHIELD -> Rules.PRICE_SHIELD
     }
 
     /** Strength a unit of [kind] is hired with (soldiers choose theirs). */
@@ -237,6 +239,7 @@ class Game(val config: GameConfig) {
         UnitKind.MERCENARY -> Rules.MERCENARY_STRENGTH
         UnitKind.MONK -> Rules.MONK_STRENGTH
         UnitKind.CATAPULT -> Rules.CATAPULT_STRENGTH
+        UnitKind.SHIELD -> Rules.SHIELD_STRENGTH
     }
 
     fun canUnitAttackHex(unitStrength: Int, hex: Hex): Boolean {
@@ -512,6 +515,15 @@ class Game(val config: GameConfig) {
 
     fun buildCatapult(province: Province, hex: Hex) = buildUnit(province, hex, 0, UnitKind.CATAPULT)
 
+    fun buildShield(province: Province, hex: Hex) = buildUnit(province, hex, 1, UnitKind.SHIELD)
+
+    /** True when a shield bearer of [hex]'s color stands on it or next to it. Two bearers don't reach further. */
+    fun isShieldedFromCatapults(hex: Hex): Boolean {
+        if (hex.isNeutral) return false
+        if (hex.unit?.kind == UnitKind.SHIELD) return true
+        return (0 until 6).any { d -> hex.adjacent(d).let { it.active && it.sameFraction(hex) && it.unit?.kind == UnitKind.SHIELD } }
+    }
+
     /** Enemy hexes [catapult] can hit right now: 2..4 away, holding a unit or a tower, strong tower or wall. */
     fun catapultTargets(catapult: GameUnit): List<Hex> {
         if (catapult.kind != UnitKind.CATAPULT || !catapult.isReadyToMove || !isCurrentTurn(catapult.fraction)) return emptyList()
@@ -523,6 +535,7 @@ class Game(val config: GameConfig) {
         if (!target.active || target.isNeutral || target.sameFraction(catapult.currentHex)) return false
         val d = field.distance(catapult.currentHex, target)
         if (d < Rules.CATAPULT_MIN_RANGE || d > Rules.CATAPULT_MAX_RANGE) return false
+        if (isShieldedFromCatapults(target)) return false
         return target.unit != null || target.objectInside in CATAPULT_BUILDINGS
     }
 

@@ -276,6 +276,7 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
         BuildAction.MERCENARY -> assets.mercenary
         BuildAction.MONK -> assets.monk
         BuildAction.CATAPULT -> assets.catapult
+        BuildAction.SHIELD -> assets.shield
         BuildAction.TREE -> assets.pine
         else -> assets.units[a.unitStrength - 1]
     }
@@ -286,6 +287,7 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
         UnitKind.MERCENARY -> assets.mercenary
         UnitKind.MONK -> assets.monk
         UnitKind.CATAPULT -> assets.catapult
+        UnitKind.SHIELD -> assets.shield
         UnitKind.SOLDIER -> assets.units[(unit.strength - 1).coerceIn(0, 3)]
     }
 
@@ -407,7 +409,7 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
         val extended = game.config.newPieces
         val units = listOf(
             BuildAction.UNIT_1, BuildAction.UNIT_2, BuildAction.UNIT_3, BuildAction.UNIT_4,
-            BuildAction.SCOUT, BuildAction.MERCENARY, BuildAction.ARCHER, BuildAction.MONK, BuildAction.CATAPULT,
+            BuildAction.SCOUT, BuildAction.MERCENARY, BuildAction.ARCHER, BuildAction.MONK, BuildAction.CATAPULT, BuildAction.SHIELD,
         ).filter { extended || !it.isNewPiece }
         val buildings = listOf(BuildAction.TOWER, BuildAction.STRONG_TOWER, BuildAction.WALL, BuildAction.FARM)
             .filter { extended || !it.isNewPiece }

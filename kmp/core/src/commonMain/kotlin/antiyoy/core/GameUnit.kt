@@ -25,6 +25,9 @@ enum class UnitKind(val canConquer: Boolean, val canMerge: Boolean, val moveLimi
      * strong tower or wall 2 to 4 hexes away. It can't hit its neighbours, so anything next to it attacks it freely.
      */
     CATAPULT(canConquer = false, canMerge = false, moveLimit = Rules.CATAPULT_MOVE_LIMIT),
+
+    /** Strength 1, never attacks; covers its hex and the neighbours of its color against catapult shots. */
+    SHIELD(canConquer = false, canMerge = false, moveLimit = Rules.UNIT_MOVE_LIMIT),
 }
 
 /** A unit on the field. Port of gameplay.Unit, extended with [kind]. */

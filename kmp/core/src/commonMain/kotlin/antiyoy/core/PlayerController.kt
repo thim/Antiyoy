@@ -4,6 +4,7 @@ enum class BuildAction(val unitStrength: Int, val unitKind: UnitKind? = null) {
     UNIT_1(1, UnitKind.SOLDIER), UNIT_2(2, UnitKind.SOLDIER), UNIT_3(3, UnitKind.SOLDIER), UNIT_4(4, UnitKind.SOLDIER),
     SCOUT(Rules.SCOUT_STRENGTH, UnitKind.SCOUT), MERCENARY(Rules.MERCENARY_STRENGTH, UnitKind.MERCENARY),
     ARCHER(1, UnitKind.ARCHER), MONK(Rules.MONK_STRENGTH, UnitKind.MONK), CATAPULT(Rules.CATAPULT_STRENGTH, UnitKind.CATAPULT),
+    SHIELD(Rules.SHIELD_STRENGTH, UnitKind.SHIELD),
     TOWER(0), STRONG_TOWER(0), WALL(0), FARM(0), TREE(0);
 
     val isUnit get() = unitKind != null

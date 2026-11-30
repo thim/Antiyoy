@@ -32,6 +32,7 @@ object Rules {
     const val PRICE_MERCENARY = 25
     const val PRICE_MONK = 15
     const val PRICE_CATAPULT = 30
+    const val PRICE_SHIELD = 15
 
     const val FARM_INCOME = 4
     const val TREE_CUT_REWARD = 3
@@ -44,6 +45,7 @@ object Rules {
     const val TAX_MERCENARY = 0
     const val TAX_MONK = 2
     const val TAX_CATAPULT = 6
+    const val TAX_SHIELD = 2
 
     const val SCOUT_STRENGTH = 1
     const val SCOUT_MOVE_LIMIT = 7
@@ -60,6 +62,9 @@ object Rules {
     const val CATAPULT_MOVE_LIMIT = 2
     const val CATAPULT_MIN_RANGE = 2
     const val CATAPULT_MAX_RANGE = 4
+
+    /** Shield bearer: strength 1, never attacks; its hex and its neighbours of its color are safe from catapults. */
+    const val SHIELD_STRENGTH = 1
 
     /** A mercenary fights during the turn it is hired and the next two, then leaves. */
     const val MERCENARY_TURNS = 3
