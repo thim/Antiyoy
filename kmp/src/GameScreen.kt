@@ -404,6 +404,10 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
             }
         }
         attackLayer.visible = app.showAttack
+        hud.uiButton(zb, zb, font, "", assets.stats).apply {
+            xy(w - zb - 10 * ui, topBarH + 40 * ui + zb * 4.6)
+            onTap { showStats() }
+        }
 
         // bottom bar: one row on wide screens; on phones two rows (units + undo / buildings + end turn)
         val extended = game.config.newPieces
@@ -464,7 +468,7 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
                 x += bw + gap
             }
             undoButton = hud.uiButton(zb, zb, font, "", assets.undo).apply {
-                xy(w - zb - 10 * ui, topBarH + 40 * ui + zb * 4.6)
+                xy(w - zb - 10 * ui, topBarH + 40 * ui + zb * 5.75)
                 onTap { controller.undo() }
             }
             x = gap
@@ -752,6 +756,79 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
         if (!game.isPlayerTurn() || savedVersion == game.version) return
         savedVersion = game.version
         app.saveGame(game)
+    }
+
+    /** Consolidated attack, defense and money of every kingdom; opened by the chart button. */
+    private fun showStats() {
+        if (overlay != null) return
+        overlayRebuild = { showStats() }
+        val all = game.allKingdomStats().sortedWith(compareBy<KingdomStats> { !it.alive }.thenByDescending { it.hexes })
+        val c = Container()
+        c.solidRect(screenW, screenH, RGBA(0, 0, 0, 0xA0))
+        val cw = minOf(screenW * 0.94, 760 * ui)
+        val rowH = 66 * ui
+        val headH = 120 * ui
+        val legendH = 86 * ui
+        val ch = headH + all.size * rowH + legendH
+        val cx = (screenW - cw) / 2
+        val cy = ((screenH - ch) / 2).coerceAtLeast(topBarH + 8 * ui)
+        c.roundRect(Size(cw, ch), RectCorners(24 * ui), fill = RGBA(0x24, 0x2a, 0x36, 0xF6)) { xy(cx, cy) }
+        val pad = 18 * ui
+        val nameW = (cw - 2 * pad) * 0.36
+        val colW = (cw - 2 * pad - nameW) / 4
+        fun colX(i: Int) = cx + pad + nameW + colW * i + colW / 2
+        val quiet = RGBA(255, 255, 255, 0x99)
+        c.text(Str.STATS_TITLE, 30 * ui, Colors.WHITE, font, TextAlignment.TOP_LEFT) { xy(cx + pad, cy + 16 * ui) }
+        c.text("${Str.TURN} ${game.turnsMade + 1}", 18 * ui, quiet, font, TextAlignment.TOP_RIGHT) { xy(cx + cw - pad, cy + 24 * ui) }
+        // column headers: icon + word
+        val hy = cy + 66 * ui
+        val icons = listOf(assets.attackBadges[0], assets.defenseBadges[0], assets.coin, null)
+        val words = listOf(Str.STATS_ATTACK, Str.STATS_DEFENSE, Str.STATS_MONEY, Str.STATS_PROFIT)
+        for (i in 0 until 4) {
+            icons[i]?.let { ic -> c.image(ic) { size(Size(26 * ui, 26 * ui)); xy(colX(i) - 13 * ui, hy - 4 * ui) } }
+            c.text(words[i], 15 * ui, quiet, font, TextAlignment.TOP_CENTER) { xy(colX(i), hy + 24 * ui) }
+        }
+        var y = cy + headH
+        for (s in all) {
+            val dim = if (s.alive) 1.0 else 0.4
+            val mine = game.isPlayerTurn(s.fraction) && game.playersNumber > 0
+            if (mine && s.alive) c.roundRect(Size(cw - 2 * pad + 12 * ui, rowH - 6 * ui), RectCorners(12 * ui), fill = RGBA(255, 255, 255, 0x14)) { xy(cx + pad - 6 * ui, y) }
+            c.image(assets.hexFor(s.fraction)) { size(Size(36 * ui, 36 * ui * assets.hexAspect)); xy(cx + pad, y + 10 * ui); alpha = dim }
+            val nx = cx + pad + 46 * ui
+            c.text(Str.player(s.fraction, game.playersNumber), 21 * ui, Colors.WHITE, font, TextAlignment.TOP_LEFT) { xy(nx, y + 8 * ui); alpha = dim }
+            val sub = if (s.alive) "${s.hexes} casas · ${s.units} un." else Str.STATS_OUT
+            c.text(sub, 14 * ui, quiet, font, TextAlignment.TOP_LEFT) { xy(nx, y + 36 * ui); alpha = dim }
+            if (s.alive) {
+                val values = listOf(
+                    "${s.attack}" to "máx. ${s.strongestAttacker}",
+                    Str.decimal(s.averageDefense) to "${s.fortifications} fort.",
+                    "$${s.money}" to "renda ${s.income}",
+                    (if (s.profit >= 0) "+${s.profit}" else "${s.profit}") to "manut. ${s.upkeep}",
+                )
+                for ((i, v) in values.withIndex()) {
+                    val color = when {
+                        i == 3 && s.profit < 0 -> RGBA(0xff, 0x8a, 0x80)
+                        i == 3 -> RGBA(0x9d, 0xe0, 0x8a)
+                        else -> Colors.WHITE
+                    }
+                    c.text(v.first, 22 * ui, color, font, TextAlignment.TOP_CENTER) { xy(colX(i), y + 6 * ui) }
+                    c.text(v.second, 13 * ui, quiet, font, TextAlignment.TOP_CENTER) { xy(colX(i), y + 36 * ui) }
+                }
+            }
+            y += rowH
+        }
+        var ly = y + 10 * ui
+        for (line in listOf(Str.STATS_LEGEND_1, Str.STATS_LEGEND_2, Str.STATS_LEGEND_3)) {
+            c.text(line, 13 * ui, quiet, font, TextAlignment.TOP_LEFT) { xy(cx + pad, ly) }
+            ly += 20 * ui
+        }
+        PointerInput.register(TapArea(c, 10) {
+            c.removeFromParent()
+            overlay = null
+            overlayRebuild = null
+        })
+        overlay = c
+        hud.addChild(c)
     }
 
     /** What a build button does; opened by holding the button (or right click). */

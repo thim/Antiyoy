@@ -141,11 +141,19 @@ SNOW = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><g transf
                   f'stroke="#ffffff" stroke-width="6.5" stroke-linecap="round" fill="none"/></g>' for a in (0, 60, 120))
         + '</g></svg>')
 
+# summary screen button: three bars of a chart
+STATS = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">'
+         '<rect x="16" y="52" width="18" height="32" rx="3" fill="#ffffff"/>'
+         '<rect x="41" y="30" width="18" height="54" rx="3" fill="#ffffff"/>'
+         '<rect x="66" y="16" width="18" height="68" rx="3" fill="#ffffff"/>'
+         '<rect x="10" y="86" width="80" height="6" rx="3" fill="#ffffff" opacity=".7"/></svg>')
+
 def ui_icons():
     for n in (1, 2, 3):
         write_png(timer_svg(n), f'{OUT}/ui/timer_{n}.png', 64, 64)
     write_png(UNDO, f'{OUT}/ui/undo.png', 96, 96)
     write_png(SNOW, f'{OUT}/ui/snow.png', 96, 96)
+    write_png(STATS, f'{OUT}/ui/stats.png', 96, 96)
 
 if __name__ == '__main__':
     main()

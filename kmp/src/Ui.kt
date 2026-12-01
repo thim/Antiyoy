@@ -35,6 +35,28 @@ object Str {
     const val WINTER_NOW = "Inverno: fazendas rendem metade, árvores param"
     const val WINTER_NEXT = "O inverno chega no próximo turno"
     const val PLUNDER = "Saque!"
+    const val STATS_TITLE = "Resumo dos reinos"
+    const val STATS_ATTACK = "Ataque"
+    const val STATS_DEFENSE = "Defesa"
+    const val STATS_MONEY = "Dinheiro"
+    const val STATS_PROFIT = "Saldo"
+    const val STATS_YOU = "Você"
+    const val STATS_OUT = "eliminado"
+    const val STATS_LEGEND_1 = "Ataque: força somada das unidades que conquistam"
+    const val STATS_LEGEND_2 = "Defesa: média das casas · fort.: torres e muralhas"
+    const val STATS_LEGEND_3 = "Saldo: renda menos manutenção, por turno"
+
+    fun player(fraction: Int, humans: Int) = when {
+        fraction < humans && humans == 1 -> STATS_YOU
+        fraction < humans -> "Jogador ${fraction + 1}"
+        else -> "IA ${fraction - humans + 1}"
+    }
+
+    /** One decimal with a comma, e.g. 1,4. */
+    fun decimal(x: Double): String {
+        val t = kotlin.math.round(x * 10).toInt()
+        return "${t / 10},${t % 10}"
+    }
     const val PRICE = "Custo"
     const val UPKEEP = "Manutenção"
     const val PER_TURN = "por turno"

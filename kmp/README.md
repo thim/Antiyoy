@@ -61,6 +61,9 @@ Os diretórios de distribuição são estáticos: sirva com qualquer servidor HT
 - A partida é salva no navegador (localStorage) a cada jogada humana. Ao reabrir, o menu mostra **Continuar** e **Novo jogo**.
   O formato é texto (`core/.../SaveGame.kt`): a configuração, cuja semente regenera o mapa, mais um `Snapshot` do estado.
   As opções do menu também ficam salvas.
+- **Resumo dos reinos:** o botão de gráfico na coluna lateral abre uma tabela com cada reino, do maior para o menor:
+  ataque (força somada das unidades que conquistam e a mais forte), defesa média das casas e fortificações,
+  dinheiro, renda, manutenção e saldo por turno (`core/.../Stats.kt`).
 - **Segurar um botão de construção** (ou clicar com o botão direito) abre um painel com custo, manutenção e regra da peça.
 
 ## Regras novas (não existem no original)
