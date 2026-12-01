@@ -7,7 +7,7 @@ import kotlin.test.assertTrue
 
 class AiDefenseTest {
 
-    private class Usage(var walls: Int = 0, var archers: Int = 0)
+    private class Usage(var walls: Int = 0, var archers: Int = 0, val hired: HashMap<UnitKind, Int> = HashMap())
 
     private fun playAiOnly(difficulty: Int, seed: Long, size: Int, fractions: Int = 4): Usage {
         val game = Game.create(
@@ -21,11 +21,13 @@ class AiDefenseTest {
         }
         var turns = 0
         val seenArchers = HashSet<GameUnit>()
+        val seen = HashSet<GameUnit>()
         while (!game.isGameOver && turns < fractions * 250) {
             game.performAiTurn()
             for (u in game.units) {
                 assertTrue(u.currentHex.unit === u, "unit not on its hex")
                 if (u.kind == UnitKind.ARCHER && seenArchers.add(u)) usage.archers++
+                if (u.kind != UnitKind.SOLDIER && u.kind != UnitKind.ARCHER && seen.add(u)) usage.hired[u.kind] = (usage.hired[u.kind] ?: 0) + 1
             }
             for (p in game.provinces) assertTrue(p.hexList.all { it.fraction == p.fraction })
             game.endTurn()
@@ -42,8 +44,15 @@ class AiDefenseTest {
                 val u = playAiOnly(difficulty, seed, size)
                 total.walls += u.walls
                 total.archers += u.archers
+                for ((k, n) in u.hired) total.hired[k] = (total.hired[k] ?: 0) + n
             }
-            println("AIUSE difficulty=$difficulty walls=${total.walls} archers=${total.archers}")
+            println("AIUSE difficulty=$difficulty walls=${total.walls} archers=${total.archers} hired=${total.hired}")
+            if (difficulty == Difficulty.EASY) assertTrue(total.hired.isEmpty(), "easy AI hires no new units")
+            if (difficulty >= Difficulty.NORMAL) {
+                assertTrue((total.hired[UnitKind.SCOUT] ?: 0) > 0, "difficulty $difficulty should hire scouts")
+                assertTrue((total.hired[UnitKind.MERCENARY] ?: 0) > 0, "difficulty $difficulty should hire mercenaries")
+            }
+            if (difficulty >= Difficulty.HARD) assertTrue((total.hired[UnitKind.CATAPULT] ?: 0) > 0, "difficulty $difficulty should hire catapults")
             when (difficulty) {
                 Difficulty.EASY -> {
                     assertEquals(0, total.walls)

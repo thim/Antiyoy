@@ -57,7 +57,7 @@ Os diretórios de distribuição são estáticos: sirva com qualquer servidor HT
 
 ## Menu, salvamento e ajuda
 
-- **Peças novas: sim/não** no menu. "Não" é o modo clássico: só as peças do Antiyoy original, e a IA também não usa as novas.
+- **Novidades: sim/não** no menu. "Não" é o modo clássico: só as peças do Antiyoy original, e a IA também não usa as novas.
 - A partida é salva no navegador (localStorage) a cada jogada humana. Ao reabrir, o menu mostra **Continuar** e **Novo jogo**.
   O formato é texto (`core/.../SaveGame.kt`): a configuração, cuja semente regenera o mapa, mais um `Snapshot` do estado.
   As opções do menu também ficam salvas.
@@ -81,20 +81,36 @@ Ligadas junto com as peças novas pela opção **Novidades** do menu; o modo cl�
 | Batedor | 15 | 2 | Força 1. Anda até 7 casas e conquista, mas não se funde. |
 | Mercenário | 25 | 0 | Força 3. Conquista, não se funde e vai embora no início do 4º turno do dono (fica 3 turnos; o contador aparece no boneco). Sai sem deixar túmulo. |
 | Monge | 15 | 2 | Força 0 (qualquer inimigo toma a casa dele). Não conquista nem se funde. Uma vez por turno converte uma unidade inimiga vizinha de força 1: a unidade e a casa dela passam para o seu lado (a convertida só se mexe no turno seguinte). Gasta a jogada do monge. |
-| Catapulta | 30 | 6 | Força 0, anda 2 casas. Uma vez por turno, em vez de andar, destrói uma unidade (vira túmulo), torre, torre forte ou muralha inimiga a 2 a 4 casas. Não acerta as casas vizinhas, então quem chega perto a toma sem risco. A IA não compra, mas atira com as que tiver. |
-| Escudeiro | 15 | 2 | Força 1, nunca ataca. A casa dele e as vizinhas da mesma cor ficam protegidas de tiros de catapulta; dois escudeiros não ampliam a área. A IA não compra e mantém os que tiver parados. |
+| Catapulta | 30 | 6 | Força 0, anda 2 casas. Uma vez por turno, em vez de andar, destrói uma unidade (vira túmulo), torre, torre forte ou muralha inimiga a 2 a 4 casas. Não acerta as casas vizinhas, então quem chega perto a toma sem risco. |
+| Escudeiro | 15 | 2 | Força 1, nunca ataca. A casa dele e as vizinhas da mesma cor ficam protegidas de tiros de catapulta; dois escudeiros não ampliam a área. |
 
 A IA usa muralha e arqueiro na defesa (`core/.../ai/DefensePlanner.kt`): calcula a ameaça de cada hexágono
 (a maior unidade inimiga a até 2 casas), constrói muralhas onde camponês ou lanceiro passariam e
 contrata arqueiros onde eles bloqueiam ataques em vários hexágonos ao mesmo tempo. Fácil não usa;
 Normal só usa muralha; Difícil, Especialista e Balanceador usam as duas.
 
-Contra a IA original (3 reinos, 120 partidas por nível, a IA nova revezando de posição; empate seria 33%):
-Normal 37%, Difícil 53%, Especialista 43%, Balanceador 38% de vitórias. Ver `AiDefenseTest`.
+A IA compra as peças novas quando a situação pede (`tryToHireSpecialists` e `tryToHireScout`):
 
-Batedor, mercenário e monge ainda não são comprados pela IA, mas as regras valem para todos, e a IA usa
-monges que tiver (converte o vizinho mais valioso). Testei a IA contratando monges e ela piorou
-(Difícil caiu de 53% para 45%), por isso ficou desligado.
+| Peça | Quando a IA compra | Níveis |
+| --- | --- | --- |
+| Batedor | Há 4 ou mais casas neutras livres na fronteira; um por província; antes das torres e fazendas | Normal+ |
+| Mercenário | Direto sobre um alvo de defesa 2 (que um lanceiro não toma) ou sobre um castelo com 20+ moedas para saquear | Normal+ |
+| Catapulta | Província com 10+ casas, renda de sobra e alvos valiosos ao alcance (torres, unidades fortes), num lugar sem inimigo vizinho; atira no mesmo turno | Difícil+ |
+| Escudeiro | Uma catapulta inimiga tem torres ou unidades fortes da província ao alcance; vai para onde cobre mais delas | Difícil+ |
+| Monge | Converte na hora um soldado inimigo a partir de uma casa com defesa 2 ou mais, com dinheiro de sobra | Difícil+ |
+
+Contra a IA original (3 reinos, 120 partidas por nível, a IA nova revezando de posição; empate seria 33%),
+taxa de vitórias:
+
+| Nível | Só muralha e arqueiro | Com todas as peças novas |
+| --- | --- | --- |
+| Normal | 40,5% | 61,9% |
+| Difícil | 46,6% | 60,0% |
+| Especialista | 37,5% | 45,8% |
+| Balanceador | 36,6% | 41,6% |
+
+Quase todo o ganho vem do mercenário. O monge ficou neutro (sem ele: Difícil 61,6%, Balanceador 40,0%,
+dentro do ruído); a primeira versão, menos criteriosa, tinha custado 8 pontos. Ver `AiDefenseTest`.
 
 Os desenhos das outras peças propostas estão em `art/sprites_extra.py`.
 

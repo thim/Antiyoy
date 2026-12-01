@@ -532,8 +532,13 @@ class Game(val config: GameConfig) {
 
     fun canCatapultHit(catapult: GameUnit, target: Hex): Boolean {
         if (catapult.kind != UnitKind.CATAPULT || !catapult.isReadyToMove || !isCurrentTurn(catapult.fraction)) return false
-        if (!target.active || target.isNeutral || target.sameFraction(catapult.currentHex)) return false
-        val d = field.distance(catapult.currentHex, target)
+        return wouldCatapultHit(catapult.currentHex, catapult.fraction, target)
+    }
+
+    /** Whether a catapult of [fraction] standing on [from] could hit [target] (used by the AI to plan). */
+    fun wouldCatapultHit(from: Hex, fraction: Int, target: Hex): Boolean {
+        if (!target.active || target.isNeutral || target.fraction == fraction) return false
+        val d = field.distance(from, target)
         if (d < Rules.CATAPULT_MIN_RANGE || d > Rules.CATAPULT_MAX_RANGE) return false
         if (isShieldedFromCatapults(target)) return false
         return target.unit != null || target.objectInside in CATAPULT_BUILDINGS

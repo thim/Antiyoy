@@ -1,5 +1,6 @@
 package antiyoy.core.ai
 
+import antiyoy.core.CATAPULT_BUILDINGS
 import antiyoy.core.Difficulty
 import antiyoy.core.Game
 import antiyoy.core.GameUnit
@@ -189,6 +190,114 @@ abstract class ArtificialIntelligence(
         UnitKind.SOLDIER -> 3
         UnitKind.SCOUT -> 2
         else -> 1
+    }
+
+    // ------------------------------------------------------------------ hiring the port's new units
+
+    /** Scout, mercenary, catapult and shield bearer, when the situation calls for them (Normal and up). */
+    protected fun tryToHireSpecialists(province: Province) {
+        if (!newPieces || defenseLevel == 0) return
+        tryToHireMercenary(province)
+        if (defenseLevel < 2) return
+        tryToHireShield(province)
+        tryToHireCatapult(province)
+        tryToHireMonk(province)
+    }
+
+    /**
+     * Monk: only where it converts an enemy soldier at once from a hex we already defend, with money to spare.
+     * (A looser rule cost the Hard AI 8 points of win rate in an earlier evaluation.)
+     */
+    private fun tryToHireMonk(province: Province) {
+        if (province.money < Rules.PRICE_MONK + MONK_RESERVE || unitsOf(province, UnitKind.MONK) > 0) return
+        if (province.profit - Rules.TAX_MONK < MIN_PROFIT_AFTER_HIRE) return
+        val spot = freeHexes(province).firstOrNull { h ->
+            h.getDefenseNumber(null) >= 2 && (0 until 6).any { d -> h.adjacent(d).let { isConvertible(it) && it.unit?.kind == UnitKind.SOLDIER } }
+        } ?: return
+        if (!game.buildMonk(province, spot)) return
+        spot.unit?.let { decideAboutMonk(it) }
+    }
+
+    private fun unitsOf(province: Province, kind: UnitKind) = province.hexList.count { it.unit?.kind == kind }
+
+    private fun freeHexes(province: Province) = province.hexList.filter { it.isFree() && it.nothingBlocksWayForUnit() }
+
+    /**
+     * Mercenary (strength 3, no upkeep): hired straight onto a target a strength-2 unit can't take (defense 2), or onto
+     * an enemy castle worth plundering. Cheaper over time than a baron, whose upkeep is 18.
+     */
+    private fun tryToHireMercenary(province: Province) {
+        if (province.money < Rules.PRICE_MERCENARY + MERC_RESERVE) return
+        if (unitsOf(province, UnitKind.MERCENARY) >= MAX_MERCENARIES) return
+        val zone = game.detectMoveZone(province.getCapital(), Rules.MERCENARY_STRENGTH)
+        val targets = findAttackableHexes(province.fraction, zone).filter { h ->
+            !h.isNeutral && (h.getDefenseNumber(null) == 2 ||
+                (h.objectInside == Obj.TOWN && (game.getProvinceByHex(h)?.money ?: 0) >= MERC_PLUNDER_WORTH))
+        }
+        if (targets.isEmpty()) return
+        val best = targets.maxBy { h ->
+            (if (h.objectInside == Obj.TOWN) 2 * (game.getProvinceByHex(h)?.money ?: 0) else 0) + getAttackAllure(h, province.fraction)
+        }
+        game.buildUnit(province, best, Rules.MERCENARY_STRENGTH, UnitKind.MERCENARY)
+    }
+
+    /**
+     * Scout (walks 7): one per province while there is plenty of free neutral land along its border to grab fast.
+     * Runs before farms: grabbing land early pays more than a farm.
+     */
+    protected fun tryToHireScout(province: Province) {
+        if (!newPieces || defenseLevel == 0) return
+        if (province.money < Rules.PRICE_SCOUT || unitsOf(province, UnitKind.SCOUT) > 0) return
+        if (province.profit - Rules.TAX_SCOUT < 0) return
+        val frontier = HashSet<Hex>()
+        for (h in province.hexList) for (d in 0 until 6) h.adjacent(d).let { n -> if (n.active && n.isNeutral && !n.containsTree()) frontier.add(n) }
+        if (frontier.size < SCOUT_MIN_FAR_LAND) return
+        val spot = freeHexes(province).maxByOrNull { h -> (0 until 6).count { h.adjacent(it).let { n -> n.active && n.isNeutral } } } ?: return
+        game.buildUnit(province, spot, 1, UnitKind.SCOUT)
+    }
+
+    private fun catapultValue(target: Hex): Int = target.unit?.let { if (it.strength >= 2) 3 * it.strength else 1 } ?: when (target.objectInside) {
+        Obj.STRONG_TOWER -> 9
+        Obj.TOWER -> 6
+        Obj.WALL -> 3
+        else -> 0
+    }
+
+    /**
+     * Catapult: one per big province, placed where it has valuable targets (towers, strong units) in range and no
+     * enemy unit next to it (its blind spot). It shoots in the same turn.
+     */
+    private fun tryToHireCatapult(province: Province) {
+        if (province.money < Rules.PRICE_CATAPULT + CATAPULT_RESERVE || unitsOf(province, UnitKind.CATAPULT) > 0) return
+        if (province.hexList.size < CATAPULT_MIN_PROVINCE || province.profit - Rules.TAX_CATAPULT < MIN_PROFIT_AFTER_HIRE) return
+        val nearby = game.field.activeHexes.filter { !it.isNeutral && it.fraction != fraction && (it.unit != null || it.objectInside in CATAPULT_BUILDINGS) }
+        if (nearby.isEmpty()) return
+        var best: Hex? = null
+        var bestScore = 0
+        for (h in freeHexes(province)) {
+            if ((0 until 6).any { d -> h.adjacent(d).let { n -> n.active && n.unit != null && n.fraction != fraction } }) continue
+            val score = nearby.filter { game.wouldCatapultHit(h, fraction, it) }.sumOf { catapultValue(it) }
+            if (score > bestScore) { bestScore = score; best = h }
+        }
+        if (best == null || bestScore < CATAPULT_MIN_SCORE) return
+        if (!game.buildCatapult(province, best)) return
+        best.unit?.let { decideAboutCatapult(it) }
+    }
+
+    /** Shield bearer: when an enemy catapult has our towers or strong units in range, cover the most of them. */
+    private fun tryToHireShield(province: Province) {
+        if (province.money < Rules.PRICE_SHIELD + SHIELD_RESERVE) return
+        val enemyCatapults = game.units.filter { it.kind == UnitKind.CATAPULT && it.fraction != fraction }
+        if (enemyCatapults.isEmpty()) return
+        val threatened = province.hexList.filter { h ->
+            catapultValue(h) >= 3 && enemyCatapults.any { c -> game.wouldCatapultHit(c.currentHex, c.fraction, h) }
+        }.toHashSet()
+        if (threatened.isEmpty()) return
+        val spot = freeHexes(province).maxByOrNull { h ->
+            (listOf(h) + (0 until 6).map { h.adjacent(it) }).count { it in threatened }
+        } ?: return
+        if ((listOf(spot) + (0 until 6).map { spot.adjacent(it) }).none { it in threatened }) return
+        game.buildShield(province, spot)
     }
 
     protected fun tryToBuildDefenses(province: Province) {
@@ -404,6 +513,16 @@ abstract class ArtificialIntelligence(
         const val MAX_WALLS_PER_TURN = 2
         const val WALL_RESERVE = 5
         const val MIN_ARCHER_SCORE = 2
+        const val MERC_RESERVE = 5
+        const val MAX_MERCENARIES = 1
+        const val MERC_PLUNDER_WORTH = 20
+        const val SCOUT_MIN_FAR_LAND = 4
+        const val MIN_PROFIT_AFTER_HIRE = 2
+        const val CATAPULT_RESERVE = 10
+        const val CATAPULT_MIN_PROVINCE = 10
+        const val CATAPULT_MIN_SCORE = 9
+        const val SHIELD_RESERVE = 5
+        const val MONK_RESERVE = 15
     }
 
     override fun toString() = "[AI: $fraction]"
@@ -414,9 +533,11 @@ abstract class ArtificialIntelligenceGeneric(game: Game, fraction: Int, newPiece
     ArtificialIntelligence(game, fraction, newPieces) {
 
     override fun spendMoney(province: Province) {
+        tryToHireScout(province)
         tryToBuildTowers(province)
         tryToBuildDefenses(province)
         tryToBuildFarms(province)
+        tryToHireSpecialists(province)
         tryToBuildUnits(province)
     }
 
