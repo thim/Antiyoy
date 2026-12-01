@@ -241,8 +241,98 @@ def ruin():
         '<path d="M49 64 v6 M46 67 h6" stroke="#fff3c4" stroke-width="1.6" stroke-linecap="round"/>')
 
 
+# ------------------------------------------------------------------ archipelago
+
+def port():
+    """A wooden pier on stilts with a crate and a mooring post: boats dock next to it."""
+    wood, wood_d = '#b98a55', '#8a6338'
+    return (shadow(34) +
+        # water lapping under the pier
+        f'<path d="M10 84 Q50 74 90 84 Q50 94 10 84Z" fill="{WATER}"/>'
+        '<path d="M22 84 q5 -3 10 0 M62 86 q5 -3 10 0" stroke="#fff" stroke-opacity=".35" stroke-width="1.5" fill="none" stroke-linecap="round"/>'
+        # stilts
+        + ''.join(f'<rect x="{x}" y="66" width="4" height="20" fill="#5e3f22"/>' for x in (18, 38, 58, 78)) +
+        # deck planks
+        f'<path d="M12 60 H88 L84 68 H16Z" fill="{wood}"/><path d="M50 60 H88 L84 68 H50Z" fill="{wood_d}"/>'
+        + ''.join(f'<line x1="{x}" y1="60" x2="{x - 1}" y2="68" stroke="#6f4a2a" stroke-width="1"/>' for x in range(22, 88, 9)) +
+        # crate and barrel
+        '<rect x="20" y="46" width="15" height="14" fill="#c99a5f"/><path d="M20 46 L35 60 M35 46 L20 60" stroke="#8a6338" stroke-width="1.4"/>'
+        '<rect x="20" y="46" width="15" height="14" fill="none" stroke="#8a6338" stroke-width="1.6"/>'
+        '<rect x="40" y="48" width="11" height="12" rx="3" fill="#9a6a3a"/><path d="M40 52 H51 M40 56 H51" stroke="#5e3f22" stroke-width="1.3"/>'
+        # crane: post, beam, rope and hook
+        '<rect x="66" y="22" width="4.5" height="38" fill="#7a5532"/><path d="M68 24 L86 30" stroke="#7a5532" stroke-width="3.4" stroke-linecap="round"/>'
+        '<path d="M84 30 V44" stroke="#d8c08a" stroke-width="1.4"/><path d="M84 44 q-3 4 0 5 q3 0 2 -3" stroke="#5f656b" stroke-width="1.6" fill="none"/>'
+        # mooring post with rope
+        '<rect x="54" y="52" width="5" height="9" rx="1.5" fill="#5e3f22"/><path d="M54 55 q3 2 5 0" stroke="#d8c08a" stroke-width="1.4" fill="none"/>')
+
+
+def boat(loaded=False):
+    """A rowing boat with a little sail. Loaded: a passenger stands in it (his strength shows on the badge)."""
+    hull, hull_d = '#a8743f', '#7d5228'
+    out = (shadow(30) +
+        f'<path d="M8 88 Q50 80 92 88" stroke="{WATER}" stroke-width="6" fill="none" stroke-linecap="round"/>'
+        # sail and mast
+        '<rect x="62" y="20" width="3" height="50" fill="#5e3f22"/>'
+        '<path d="M65.5 22 Q84 40 66 62Z" fill="#f4ede0"/><path d="M65.5 42 Q76 52 66 62Z" fill="#d8d0c0"/>'
+        '<path d="M65 20 l8 3 l-8 3Z" fill="#d1493f"/>')
+    if loaded:
+        # a small passenger: tunic, head and a raised spear
+        out += ('<rect x="33" y="50" width="16" height="18" rx="5" fill="#6f9fd8"/><rect x="41" y="50" width="8" height="18" rx="4" fill="#5a86b5"/>'
+                f'<circle cx="41" cy="44" r="7" fill="{SKIN}"/><path d="M41 37 A7 7 0 0 1 48 44 H41Z" fill="{SKIN_D}"/>'
+                '<path d="M34 41 Q41 33 48 41Z" fill="#5a4632"/>'
+                '<path d="M28 72 L28 34" stroke="#7a5532" stroke-width="2.2" stroke-linecap="round"/><path d="M28 34 l-2.5 -6 l5 0Z" fill="#c9d1d8"/>')
+    out += (
+        # hull
+        f'<path d="M10 66 H90 Q84 86 70 86 H30 Q16 86 10 66Z" fill="{hull}"/>'
+        f'<path d="M50 66 H90 Q84 86 70 86 H50Z" fill="{hull_d}"/>'
+        '<path d="M14 72 H86" stroke="#5e3f22" stroke-width="1.4"/><path d="M10 66 H90" stroke="#c99a5f" stroke-width="2.4" stroke-linecap="round"/>'
+        # oar
+        '<path d="M20 70 L8 82" stroke="#5e3f22" stroke-width="2.4" stroke-linecap="round"/><ellipse cx="7" cy="83" rx="3" ry="1.8" fill="#5e3f22" transform="rotate(-45 7 83)"/>')
+    return out
+
+
+def bridge_deck():
+    """Planks laid over a shallow: drawn on top of the owner's tile, so the color still shows."""
+    wood, wood_d = '#b98a55', '#8a6338'
+    out = '<ellipse cx="50" cy="82" rx="40" ry="5" fill="#000" opacity=".16"/>'
+    out += f'<path d="M8 62 H92 L88 82 H12Z" fill="{wood}"/><path d="M50 62 H92 L88 82 H50Z" fill="{wood_d}"/>'
+    out += ''.join(f'<line x1="{x}" y1="62" x2="{x - 1.5}" y2="82" stroke="#6f4a2a" stroke-width="1.3"/>' for x in range(16, 92, 8))
+    # rope railings on posts
+    out += ''.join(f'<rect x="{x}" y="52" width="3" height="12" fill="#5e3f22"/>' for x in (10, 30, 50, 70, 88))
+    out += '<path d="M11 54 Q21 58 31 54 Q41 58 51 54 Q61 58 71 54 Q81 58 89 54" stroke="#d8c08a" stroke-width="1.6" fill="none"/>'
+    return out
+
+
+def chest():
+    """Treasure chest, lid open, gold spilling: whoever takes the hex gets the gold."""
+    return (shadow(26) +
+        '<rect x="24" y="58" width="52" height="30" rx="3" fill="#9a6a3a"/><rect x="50" y="58" width="26" height="30" rx="3" fill="#7d5228"/>'
+        '<path d="M24 68 H76 M24 80 H76" stroke="#d9a62e" stroke-width="2.4"/>'
+        # open lid
+        '<path d="M24 58 L28 36 H72 L76 58Z" fill="#a8743f"/><path d="M50 36 H72 L76 58 H50Z" fill="#8a6338"/>'
+        '<path d="M28 36 Q50 26 72 36" stroke="#d9a62e" stroke-width="2.4" fill="none"/>'
+        # heap of coins
+        '<ellipse cx="50" cy="58" rx="24" ry="7" fill="#d9a62e"/><ellipse cx="46" cy="56" rx="18" ry="5" fill="#f2c34a"/>'
+        '<circle cx="38" cy="54" r="4" fill="#f2c34a" stroke="#b98a1e" stroke-width="1"/><circle cx="58" cy="53" r="4" fill="#f2c34a" stroke="#b98a1e" stroke-width="1"/>'
+        '<circle cx="48" cy="50" r="4" fill="#ffd970" stroke="#b98a1e" stroke-width="1"/>'
+        # lock and sparkle
+        '<rect x="46" y="64" width="8" height="9" rx="1.5" fill="#d9a62e"/><circle cx="50" cy="68" r="1.4" fill="#5e3f22"/>'
+        '<path d="M70 28 v10 M65 33 h10" stroke="#fff3c4" stroke-width="2" stroke-linecap="round"/>')
+
+
+def fish():
+    """A fish leaping out of a ripple: this coast feeds a port's kingdom."""
+    return (f'<ellipse cx="50" cy="80" rx="30" ry="7" fill="{WATER}"/>'
+            '<path d="M30 80 q10 -5 20 0 q10 5 20 0" stroke="#fff" stroke-opacity=".5" stroke-width="2" fill="none"/>'
+            '<path d="M30 70 Q48 34 72 46 Q60 66 30 70Z" fill="#6fb0d8"/><path d="M30 70 Q60 66 72 46 Q62 62 34 66Z" fill="#4d8db8"/>'
+            '<path d="M72 46 L86 36 L82 54Z" fill="#4d8db8"/><circle cx="40" cy="60" r="2.6" fill="#1f2a33"/><circle cx="39.3" cy="59.3" r=".9" fill="#fff"/>'
+            '<path d="M50 50 q4 6 2 12" stroke="#3d7398" stroke-width="1.6" fill="none"/>'
+            '<circle cx="24" cy="58" r="2.4" fill="#fff" opacity=".7"/><circle cx="20" cy="50" r="1.6" fill="#fff" opacity=".6"/>')
+
+
 EXTRA_SPRITES = {
     'archer': archer, 'scout': scout, 'engineer': engineer, 'mercenary': mercenary, 'monk': monk,
     'wall': wall, 'market': market, 'barracks': barracks, 'lighthouse': lighthouse, 'bridge': bridge,
     'mountain': mountain, 'river': river, 'ruin': ruin,
+    'port': port, 'boat': boat, 'bridge_deck': bridge_deck, 'chest': chest, 'fish': fish,
 }

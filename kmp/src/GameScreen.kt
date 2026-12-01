@@ -21,6 +21,8 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
     // --- layers
     private val background = image(assets.background)
     private val world = container()
+    /** Archipelago: the light water of the shallows, under the land. */
+    private val shallowLayer = world.container()
     private val hexLayer = world.container()
 
     /** Pale veil over every tile while it is winter. */
@@ -59,6 +61,7 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
     private val hud = container()
 
     private val hexImages = HashMap<Hex, Image>()
+    private val shallowImages = HashMap<Hex, Image>()
     private val unitViews = HashMap<GameUnit, UnitView>()
 
     private var drawnGameVersion = -1
@@ -115,6 +118,15 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
                 if (game.isPlayerTurn() || game.isPlayerTurn(target.fraction)) assets.play("attack")
             }
 
+            override fun onTreasureFound(hex: Hex, amount: Int) {
+                if (seen(hex)) showFloatingText(hex, "${Str.TREASURE} +$amount")
+                if (game.isPlayerTurn()) assets.play("coin")
+            }
+
+            override fun onLanding(from: Hex, target: Hex) {
+                if (game.isPlayerTurn()) assets.play(if (target.previousFraction != target.fraction) "attack" else "walk")
+            }
+
             override fun onCapitalPlundered(hex: Hex, amount: Int, victim: Int) {
                 if (seen(hex)) showFloatingText(hex, "${Str.PLUNDER} +$amount")
                 if (game.isPlayerTurn() || game.isPlayerTurn(victim)) assets.play("coin")
@@ -133,12 +145,21 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
 
     private fun buildStaticField() {
         // hexes are created once, back to front so each side band is covered by the tile below; only textures change afterwards
-        val sorted = game.field.activeHexes.sortedByDescending { it.y }
+        val f = game.field
+        val shallows = (0 until f.fWidth).flatMap { i -> (0 until f.fHeight).map { j -> f[i, j] } }.filter { it.shallow }
+        for (hex in shallows) shallowImages[hex] = shallowLayer.image(assets.whiteHex) {
+            size(Size(2 * tileR, 2 * HALF_SQRT3 * tileR))
+            xy(hex.x - tileR, toWorldY(hex.y) - HALF_SQRT3 * tileR)
+            colorMul = RGBA(0x9c, 0xd9, 0xe8)
+            alpha = 0.55
+        }
+        val sorted = (game.field.activeHexes + shallows).distinct().sortedByDescending { it.y }
         for (hex in sorted) {
             hexImages[hex] = hexLayer.image(assets.hexFor(hex.fraction)) {
                 size(Size(2 * tileR, 2 * tileR * assets.hexAspect))
                 xy(hex.x - tileR, toWorldY(hex.y) - HALF_SQRT3 * tileR)
             }
+            if (!hex.active) continue // a shallow: its tile shows up once a bridge is built
             snowLayer.image(assets.whiteHex) {
                 size(Size(2 * tileR, 2 * tileR * assets.hexAspect))
                 xy(hex.x - tileR, toWorldY(hex.y) - HALF_SQRT3 * tileR)
@@ -155,7 +176,11 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
     private fun refreshField() {
         computeFog()
         for ((hex, img) in fogImages) img.visible = !seen(hex)
-        for ((hex, img) in hexImages) img.bitmap = assets.hexFor(hex.fraction)
+        for ((hex, img) in hexImages) {
+            img.bitmap = assets.hexFor(hex.fraction)
+            img.visible = hex.active
+        }
+        for ((hex, img) in shallowImages) img.visible = !hex.active
         snowLayer.visible = game.isWinter
         refreshBorders()
         refreshObjects()
@@ -221,11 +246,36 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
         Obj.PINE -> assets.pine
         Obj.PALM -> assets.palm
         Obj.GRAVE -> assets.grave
+        Obj.PORT -> assets.port
         else -> null
+    }
+
+    private fun landmarkBitmap(hex: Hex) = when (hex.landmark) {
+        Landmark.TREASURE -> assets.chest
+        Landmark.LIGHTHOUSE -> assets.lighthouse
+        Landmark.RUIN -> assets.ruin
+        else -> if (hex.fishing && hex.isCoastal()) assets.fish else null
     }
 
     private fun refreshObjects() {
         objectLayer.removeChildren()
+        if (game.config.archipelago) {
+            for (hex in game.field.activeHexes.filter { it.bridge && seen(it) }) objectLayer.image(assets.bridge) {
+                size(Size(spriteBox, spriteBox))
+                xy(hex.x - spriteBox / 2, toWorldY(hex.y) - 0.62 * spriteBox)
+            }
+            // landmarks: full size on an empty hex, small in the lower left when something stands there
+            for (hex in game.field.activeHexes.filter { seen(it) }.sortedByDescending { it.y }) {
+                val bmp = landmarkBitmap(hex) ?: continue
+                val crowded = hex.containsObject() || hex.containsUnit()
+                val box = if (crowded) 0.5 * spriteBox else 0.85 * spriteBox
+                val cx = if (crowded) hex.x - 0.42 * game.field.hexSize else hex.x.toDouble()
+                objectLayer.image(bmp) {
+                    size(Size(box, box))
+                    xy(cx - box / 2, toWorldY(hex.y) - SPRITE_FOOT * box + (if (crowded) 0.3 * game.field.hexSize else 0.0))
+                }
+            }
+        }
         val withObjects = game.field.activeHexes.filter { it.containsObject() && seen(it) }.sortedByDescending { it.y }
         for (hex in withObjects) {
             val bmp = objectBitmap(hex) ?: continue
@@ -240,7 +290,7 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
         val image = unitLayer.image(bitmapFor(unit)) { size(Size(spriteBox, spriteBox)) }
 
         /** Attack strength badge; archers never attack, so they get none. */
-        val badge: Image? = if (unit.canConquer) attackLayer.image(assets.attackBadges[unit.strength.coerceIn(1, 4)]) {
+        val badge: Image? = if (unit.canConquer || unit.kind == UnitKind.BOAT) attackLayer.image(assets.attackBadges[unit.strength.coerceIn(1, 4)]) {
             size(Size(ATTACK_BADGE * game.field.hexSize, ATTACK_BADGE * game.field.hexSize))
         } else null
 
@@ -252,8 +302,15 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
         var seenMoves = unit.moveCounter
         var animStart = -10.0
         var strength = unit.strength
+        var cargo: UnitKind? = null
 
         fun update() {
+            if (unit.kind == UnitKind.BOAT && cargo != unit.cargoKind) {
+                // a boat shows its passenger and his strength
+                cargo = unit.cargoKind
+                image.bitmap = bitmapFor(unit)
+                badge?.bitmap = assets.attackBadges[unit.cargoStrength.coerceIn(1, 4)]
+            }
             if (strength != unit.strength) {
                 strength = unit.strength
                 image.bitmap = bitmapFor(unit)
@@ -311,6 +368,9 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
         BuildAction.CATAPULT -> assets.catapult
         BuildAction.SHIELD -> assets.shield
         BuildAction.TREE -> assets.pine
+        BuildAction.PORT -> assets.port
+        BuildAction.BRIDGE -> assets.bridge
+        BuildAction.BOAT -> assets.boat
         else -> assets.units[a.unitStrength - 1]
     }
 
@@ -321,6 +381,7 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
         UnitKind.MONK -> assets.monk
         UnitKind.CATAPULT -> assets.catapult
         UnitKind.SHIELD -> assets.shield
+        UnitKind.BOAT -> if (unit.hasCargo) assets.boatLoaded else assets.boat
         UnitKind.SOLDIER -> assets.units[(unit.strength - 1).coerceIn(0, 3)]
     }
 
@@ -335,7 +396,7 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
         for (v in unitViews.values) {
             val show = seen(v.unit.currentHex)
             v.image.visible = show
-            v.badge?.visible = show
+            v.badge?.visible = show && (v.unit.kind != UnitKind.BOAT || v.unit.hasCargo)
             v.timer?.visible = show
         }
     }
@@ -453,15 +514,17 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
         val units = listOf(
             BuildAction.UNIT_1, BuildAction.UNIT_2, BuildAction.UNIT_3, BuildAction.UNIT_4,
             BuildAction.SCOUT, BuildAction.MERCENARY, BuildAction.ARCHER, BuildAction.MONK, BuildAction.CATAPULT, BuildAction.SHIELD,
-        ).filter { extended || !it.isNewPiece }
+        ).filter { extended || !it.isNewPiece } + (if (game.config.archipelago) listOf(BuildAction.BOAT) else emptyList())
         val buildings = listOf(BuildAction.TOWER, BuildAction.STRONG_TOWER, BuildAction.WALL, BuildAction.FARM)
-            .filter { extended || !it.isNewPiece }
+            .filter { extended || !it.isNewPiece } + (if (game.config.archipelago) listOf(BuildAction.PORT, BuildAction.BRIDGE) else emptyList())
         val gap = 6 * ui
         val singleSlots = units.size + buildings.size + 2
         val singleRowW = (w - gap * (singleSlots + 1)) / singleSlots
         val twoRows = singleRowW / PointerInput.devicePixelRatio < 60
-        val rowH = (if (twoRows) 76 else 100) * ui
-        bottomBarH = if (twoRows) 2 * rowH + 3 * gap else rowH + 2 * gap
+        // phones: two rows, or three when two would make the buttons too narrow
+        val rows = if (!twoRows) 1 else if ((units.size + buildings.size + 3) / 2 > 8) 3 else 2
+        val rowH = (when (rows) { 1 -> 100; 2 -> 76; else -> 64 }) * ui
+        bottomBarH = rows * rowH + (rows + 1) * gap
         val barY = h - bottomBarH
         hud.solidRect(w, bottomBarH, RGBA(0, 0, 0, 0x90)) { y = barY }
 
@@ -498,25 +561,23 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
         if (twoRows) {
             // pieces fill row 1 then row 2; end turn takes what is left of row 2 (at least two slots); undo joins the side column
             val all = units + buildings
-            val slots = (all.size + 3) / 2
+            val slots = (all.size + 2 + rows - 1) / rows
             val bw = (w - gap * (slots + 1)) / slots
-            var x = gap
-            val row1 = barY + gap
-            for (a in all.take(slots)) {
-                buildButton(a, bw, x, row1)
-                x += bw + gap
-            }
             undoButton = hud.uiButton(zb, zb, font, "", assets.undo).apply {
                 xy(w - zb - 10 * ui, topBarH + 40 * ui + zb * 5.75)
                 onTap { controller.undo() }
             }
-            x = gap
-            val row2 = row1 + rowH + gap
-            for (a in all.drop(slots)) {
-                buildButton(a, bw, x, row2)
-                x += bw + gap
+            var x = gap
+            var rowY = barY + gap
+            for (r in 0 until rows) {
+                x = gap
+                rowY = barY + gap + r * (rowH + gap)
+                for (a in all.drop(r * slots).take(slots)) {
+                    buildButton(a, bw, x, rowY)
+                    x += bw + gap
+                }
             }
-            endTurn(w - x - gap, x, row2)
+            endTurn(w - x - gap, x, rowY)
         } else {
             val bw = minOf(singleRowW, 110 * ui)
             val totalW = singleSlots * bw + (singleSlots - 1) * gap

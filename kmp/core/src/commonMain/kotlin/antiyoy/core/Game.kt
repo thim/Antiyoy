@@ -20,6 +20,8 @@ data class GameConfig(
     val newRules: Boolean = newPieces,
     /** Fog of war: each player sees only around their own land (as in the original game's option). */
     val fogOfWar: Boolean = false,
+    /** Archipelago map: one island per kingdom, neutral special islands, sea crossed by bridges and boats. */
+    val archipelago: Boolean = false,
 ) {
     init {
         require(fractionsQuantity in 2..Rules.MAX_PLAYABLE_FRACTIONS) { "fractionsQuantity must be 2..${Rules.MAX_PLAYABLE_FRACTIONS}" }
@@ -37,6 +39,12 @@ interface GameListener {
 
     /** [amount] gold went from the castle's province to the attacker that took [hex]. */
     fun onCapitalPlundered(hex: Hex, amount: Int, victim: Int) {}
+
+    /** A treasure on [hex] paid [amount] gold to whoever took it. */
+    fun onTreasureFound(hex: Hex, amount: Int) {}
+
+    /** A boat on [from] landed its cargo on [target]. */
+    fun onLanding(from: Hex, target: Hex) {}
 
     /** A catapult on [from] hit [target]. */
     fun onCatapultShot(from: Hex, target: Hex) {}
@@ -205,7 +213,11 @@ class Game(val config: GameConfig) {
     }
 
     fun getHexTax(hex: Hex): Int {
-        hex.unit?.let { return unitTax(it.kind, it.strength) }
+        hex.unit?.let { u ->
+            val cargo = u.cargoKind?.let { unitTax(it, u.cargoStrength) } ?: 0
+            return unitTax(u.kind, u.strength) + cargo
+        }
+        if (hex.objectInside == Obj.PORT) return Rules.TAX_PORT
         if (hex.objectInside == Obj.TOWER) return Rules.TAX_TOWER
         if (hex.objectInside == Obj.STRONG_TOWER) return Rules.TAX_STRONG_TOWER
         return 0
@@ -221,6 +233,7 @@ class Game(val config: GameConfig) {
         UnitKind.MONK -> Rules.TAX_MONK
         UnitKind.CATAPULT -> Rules.TAX_CATAPULT
         UnitKind.SHIELD -> Rules.TAX_SHIELD
+        UnitKind.BOAT -> Rules.TAX_BOAT
     }
 
     fun unitPrice(kind: UnitKind, strength: Int) = when (kind) {
@@ -231,6 +244,7 @@ class Game(val config: GameConfig) {
         UnitKind.MONK -> Rules.PRICE_MONK
         UnitKind.CATAPULT -> Rules.PRICE_CATAPULT
         UnitKind.SHIELD -> Rules.PRICE_SHIELD
+        UnitKind.BOAT -> Rules.PRICE_BOAT
     }
 
     /** Strength a unit of [kind] is hired with (soldiers choose theirs). */
@@ -242,6 +256,7 @@ class Game(val config: GameConfig) {
         UnitKind.MONK -> Rules.MONK_STRENGTH
         UnitKind.CATAPULT -> Rules.CATAPULT_STRENGTH
         UnitKind.SHIELD -> Rules.SHIELD_STRENGTH
+        UnitKind.BOAT -> 0
     }
 
     fun canUnitAttackHex(unitStrength: Int, hex: Hex): Boolean {
@@ -370,6 +385,16 @@ class Game(val config: GameConfig) {
         splitProvince(hex, previous)
         checkToUniteProvinces(hex)
         joinHexToAdjacentProvince(hex)
+        collectTreasure(hex)
+    }
+
+    /** Pays a treasure on [hex] to the province that now owns it (once). */
+    private fun collectTreasure(hex: Hex) {
+        if (hex.landmark != Landmark.TREASURE || hex.isNeutral) return
+        val p = getProvinceByHex(hex) ?: return
+        hex.landmark = Landmark.NONE
+        p.money += Rules.TREASURE_GOLD
+        listener?.onTreasureFound(hex, Rules.TREASURE_GOLD)
     }
 
     private fun splitProvince(hex: Hex, fraction: Int) {
@@ -446,6 +471,7 @@ class Game(val config: GameConfig) {
      * attackable hex next to it, for kinds that can conquer. [strength] is only used by soldiers.
      */
     fun buildUnit(province: Province, hex: Hex, strength: Int, kind: UnitKind = UnitKind.SOLDIER): Boolean {
+        if (kind == UnitKind.BOAT && !canDockBoat(province, hex)) return false
         val s = unitStrength(kind, strength)
         val price = unitPrice(kind, s)
         if (province.money < price) return false
@@ -475,6 +501,7 @@ class Game(val config: GameConfig) {
             province.addHex(hex)
         }
         if (kind == UnitKind.MERCENARY) unit.turnsLeft = Rules.MERCENARY_TURNS
+        foundColonyCapitals()
         listener?.onUnitBuilt(hex, s, attack)
         notifyChanged()
         return true
@@ -504,6 +531,153 @@ class Game(val config: GameConfig) {
     fun buildWall(province: Province, hex: Hex): Boolean {
         if (!hex.sameFraction(province) || hex.containsBuilding() || hex.containsUnit()) return false
         return buildObject(province, hex, Obj.WALL, Rules.PRICE_WALL)
+    }
+
+    // ---------------------------------------------------------------- archipelago
+
+    /** A port on a coastal hex of the province (archipelago only). */
+    fun buildPort(province: Province, hex: Hex): Boolean {
+        if (!config.archipelago || !hex.sameFraction(province) || !hex.isCoastal()) return false
+        if (hex.containsBuilding() || hex.containsUnit()) return false
+        return buildObject(province, hex, Obj.PORT, Rules.PRICE_PORT)
+    }
+
+    /** Shallows a bridge of [province] could be built on now: next to its land. */
+    fun bridgeSpots(province: Province): List<Hex> {
+        if (!config.archipelago) return emptyList()
+        val spots = LinkedHashSet<Hex>()
+        for (h in province.hexList) for (d in 0 until 6) {
+            val n = h.adjacent(d)
+            if (n.shallow && !n.active && !n.isNullHex) spots.add(n)
+        }
+        return spots.toList()
+    }
+
+    /** Turns a shallow next to the province into land of the province; may join provinces across the water. */
+    fun buildBridge(province: Province, hex: Hex): Boolean {
+        if (hex !in bridgeSpots(province) || province.money < Rules.PRICE_BRIDGE) return false
+        province.money -= Rules.PRICE_BRIDGE
+        activateBridge(hex, province.fraction)
+        joinHexToAdjacentProvince(hex)
+        checkToUniteProvinces(hex)
+        listener?.onBuilt(hex, Obj.NONE)
+        notifyChanged()
+        return true
+    }
+
+    internal fun activateBridge(hex: Hex, fraction: Int) {
+        hex.active = true
+        hex.bridge = true
+        hex.objectInside = Obj.NONE
+        hex.setFractionTracked(fraction)
+        if (hex !in field.activeHexes) field.activeHexes.add(hex)
+    }
+
+    internal fun deactivateBridge(hex: Hex) {
+        hex.active = false
+        hex.bridge = false
+        hex.unit = null
+        hex.objectInside = Obj.NONE
+        field.activeHexes.remove(hex)
+    }
+
+    /** Coastal hex of the province next to one of its ports, where a boat can be hired. */
+    fun canDockBoat(province: Province, hex: Hex): Boolean =
+        config.archipelago && hex.sameFraction(province) && hex.isCoastal() && hex.isFree() &&
+            (0 until 6).any { d -> hex.adjacent(d).let { it.active && it.sameFraction(hex) && it.objectInside == Obj.PORT } }
+
+    fun buildBoat(province: Province, hex: Hex) = canDockBoat(province, hex) && buildUnit(province, hex, 0, UnitKind.BOAT)
+
+    /** [unit] boards the empty boat on [boatHex] (uses up its move). */
+    fun canEmbark(unit: GameUnit, boatHex: Hex): Boolean {
+        val boat = boatHex.unit ?: return false
+        return boat.kind == UnitKind.BOAT && !boat.hasCargo && unit.kind != UnitKind.BOAT && unit.isReadyToMove &&
+            boat.fraction == unit.fraction && unit.currentHex !== boatHex
+    }
+
+    fun embark(unit: GameUnit, boatHex: Hex): Boolean {
+        if (!canEmbark(unit, boatHex)) return false
+        val boat = boatHex.unit!!
+        boat.cargoKind = unit.kind
+        boat.cargoStrength = unit.strength
+        boat.cargoTurns = unit.turnsLeft
+        val from = unit.currentHex
+        units.remove(unit)
+        from.unit = null
+        listener?.onUnitMoved(unit, from, boatHex, false)
+        notifyChanged()
+        return true
+    }
+
+    /** Land hexes the loaded [boat] can reach: coasts next to water up to [Rules.BOAT_RANGE] hexes away. */
+    fun boatTargets(boat: GameUnit): List<Hex> {
+        if (boat.kind != UnitKind.BOAT || !boat.hasCargo || !boat.isReadyToMove || !isCurrentTurn(boat.fraction)) return emptyList()
+        if (isWinter) return emptyList() // the sea freezes: boats stay in port
+        val start = boat.currentHex
+        val depth = HashMap<Hex, Int>()
+        val queue = ArrayDeque<Hex>()
+        for (d in 0 until 6) {
+            val n = start.adjacent(d)
+            if (!n.active && !n.isNullHex) { depth[n] = 1; queue.add(n) }
+        }
+        val result = LinkedHashSet<Hex>()
+        while (queue.isNotEmpty()) {
+            val w = queue.removeFirst()
+            val k = depth.getValue(w)
+            for (d in 0 until 6) {
+                val n = w.adjacent(d)
+                if (n.isNullHex) continue
+                if (n.active) {
+                    if (n !== start && canLand(boat, n)) result.add(n)
+                } else if (k < Rules.BOAT_RANGE && n !in depth) {
+                    depth[n] = k + 1
+                    queue.add(n)
+                }
+            }
+        }
+        return result.toList()
+    }
+
+    private fun canLand(boat: GameUnit, target: Hex): Boolean {
+        val kind = boat.cargoKind ?: return false
+        if (target.sameFraction(boat.fraction)) return target.isFree()
+        if (!kind.canConquer) return false
+        return canUnitAttackHex(boat.cargoStrength, target)
+    }
+
+    /**
+     * The boat lands its cargo on [target]: on its own free land it just steps ashore; elsewhere it attacks. Land
+     * taken far from any province of its color becomes a colony with [Rules.COLONY_MONEY] gold from the boat's
+     * province. Uses up the boat's turn; the landed unit waits a turn.
+     */
+    fun sail(boat: GameUnit, target: Hex): Boolean {
+        if (target !in boatTargets(boat)) return false
+        val f = boat.fraction
+        val home = getProvinceByHex(boat.currentHex)
+        val kind = boat.cargoKind!!
+        val strength = boat.cargoStrength
+        val turns = boat.cargoTurns
+        boat.cargoKind = null
+        boat.cargoStrength = 0
+        boat.cargoTurns = -1
+        boat.isReadyToMove = false
+        val attack = !target.sameFraction(f)
+        if (attack) {
+            if (target.objectInside == Obj.TOWN) home?.let { plunderIfCapital(target, it) }
+            setHexFraction(target, f)
+            if (getProvinceByHex(target) == null) {
+                val money = minOf(Rules.COLONY_MONEY, maxOf(0, home?.money ?: 0))
+                home?.let { it.money -= money }
+                provinces.add(Province(this, listOf(target)).also { it.money = money })
+                collectTreasure(target)
+            }
+        }
+        val landed = spawnUnitOnHex(target, strength, kind)
+        landed.turnsLeft = turns
+        landed.isReadyToMove = false
+        listener?.onLanding(boat.currentHex, target)
+        notifyChanged()
+        return true
     }
 
     /** Archers are bought only inside the province, on a hex without a unit or building. */
@@ -649,6 +823,7 @@ class Game(val config: GameConfig) {
             unitProvince.addHex(target)
             listener?.onUnitMoved(unit, from, target, true)
         }
+        foundColonyCapitals()
         notifyChanged()
     }
 
@@ -676,7 +851,22 @@ class Game(val config: GameConfig) {
         notifyChanged()
     }
 
+    /**
+     * A colony (founded by a landing with one hex) gets its castle once it has two hexes, on a free one: never under a
+     * unit, so it runs after the move that grew it.
+     */
+    private fun foundColonyCapitals() {
+        if (!config.archipelago) return
+        for (p in provinces) {
+            if (p.hasCapital() || p.hexList.size < 2) continue
+            val spot = p.hexList.firstOrNull { it.isFree() } ?: continue
+            addSolidObject(spot, Obj.TOWN)
+            spot.previousFraction = spot.fraction
+        }
+    }
+
     private fun turnStartActions() {
+        foundColonyCapitals()
         if (isCurrentTurn(0)) {
             turnsMade++
             if (!isWinter) expandTrees()

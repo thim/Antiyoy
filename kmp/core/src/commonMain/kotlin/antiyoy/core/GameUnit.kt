@@ -28,6 +28,12 @@ enum class UnitKind(val canConquer: Boolean, val canMerge: Boolean, val moveLimi
 
     /** Strength 1, never attacks; covers its hex and the neighbours of its color against catapult shots. */
     SHIELD(canConquer = false, canMerge = false, moveLimit = Rules.UNIT_MOVE_LIMIT),
+
+    /**
+     * Archipelago: strength 0, docked on the coast next to a port; never walks. Carries one unit across up to
+     * [Rules.BOAT_RANGE] water hexes and lands it on a coast (attacking or founding a colony).
+     */
+    BOAT(canConquer = false, canMerge = false, moveLimit = 0),
 }
 
 /** A unit on the field. Port of gameplay.Unit, extended with [kind]. */
@@ -41,6 +47,15 @@ class GameUnit internal constructor(currentHex: Hex, var strength: Int, val kind
         internal set
     var isReadyToMove = false
         internal set
+
+    /** Unit carried by a boat (not on the map while aboard): kind, strength, mercenary turns. */
+    var cargoKind: UnitKind? = null
+        internal set
+    var cargoStrength = 0
+        internal set
+    var cargoTurns = -1
+        internal set
+    val hasCargo get() = cargoKind != null
 
     /** Turns a mercenary still stays, counting the current one; -1 for every other unit. */
     var turnsLeft = -1

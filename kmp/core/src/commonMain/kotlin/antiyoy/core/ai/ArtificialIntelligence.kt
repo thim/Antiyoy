@@ -1,5 +1,6 @@
 package antiyoy.core.ai
 
+import antiyoy.core.Landmark
 import antiyoy.core.CATAPULT_BUILDINGS
 import antiyoy.core.Difficulty
 import antiyoy.core.Game
@@ -78,6 +79,7 @@ abstract class ArtificialIntelligence(
             }
             decideAboutUnit(unit, moveZone, game.getProvinceByHex(unit.currentHex))
         }
+        if (game.config.archipelago) useBoats()
     }
 
     private fun isAlive(unit: GameUnit) = unit.currentHex.unit === unit
@@ -87,11 +89,90 @@ abstract class ArtificialIntelligence(
         while (i < game.provinces.size) {
             val p = game.provinces[i]
             if (p.fraction == fraction) {
+                if (game.config.archipelago) spendOnSea(p)
                 spendMoney(p)
                 mergeUnits(p)
             }
             i++
         }
+        if (game.config.archipelago) useBoats()
+    }
+
+    // ------------------------------------------------------------------ archipelago
+
+    /** Land the province can still walk into: neutral or enemy hexes next to it. */
+    private fun hasLandToTake(province: Province) = province.hexList.any { h ->
+        (0 until 6).any { d -> h.adjacent(d).let { it.active && !it.sameFraction(province) } }
+    }
+
+    private fun canSpendOnSea(province: Province, price: Int, upkeep: Int): Boolean =
+        province.money - price >= Rules.PRICE_UNIT && province.profit - upkeep >= 0
+
+    /**
+     * Bridges to near islands when cheap enough; when the island is all taken, a port and a boat to carry soldiers
+     * across, and a peasant to fill the boat when none is around.
+     */
+    private fun spendOnSea(province: Province) {
+        val bridge = game.bridgeSpots(province).firstOrNull()
+        if (bridge != null && province.money >= Rules.PRICE_BRIDGE + Rules.PRICE_UNIT) {
+            game.buildBridge(province, bridge)
+            return
+        }
+        if (hasLandToTake(province) && province.hexList.size < 12) return
+        val port = province.hexList.firstOrNull { it.objectInside == Obj.PORT }
+        if (port == null) {
+            val spot = province.hexList.filter { it.isCoastal() && it.isFree() && it.objectInside == Obj.NONE }
+                .firstOrNull { h -> (0 until 6).any { d -> h.adjacent(d).let { it.active && it.sameFraction(province) && it.isCoastal() && it.isFree() } } }
+                ?: return
+            if (canSpendOnSea(province, Rules.PRICE_PORT, Rules.TAX_PORT)) game.buildPort(province, spot)
+            return
+        }
+        val boats = province.hexList.count { it.unit?.kind == UnitKind.BOAT }
+        if (boats == 0) {
+            val dock = province.hexList.firstOrNull { game.canDockBoat(province, it) } ?: return
+            if (canSpendOnSea(province, Rules.PRICE_BOAT, Rules.TAX_BOAT)) game.buildBoat(province, dock)
+        }
+        // a passenger for an empty boat with nobody next to it
+        for (b in province.hexList) {
+            val boat = b.unit ?: continue
+            if (boat.kind != UnitKind.BOAT || boat.hasCargo) continue
+            val around = (0 until 6).map { b.adjacent(it) }
+            if (around.any { h -> h.unit?.let { it.isReadyToMove && it.canConquer && it.fraction == fraction } == true }) continue
+            val spot = around.firstOrNull { it.active && it.sameFraction(province) && it.isFree() } ?: continue
+            if (province.canAiAffordUnit(1, 4)) {
+                game.buildUnit(province, spot, 1)
+                spot.unit?.isReadyToMove = true
+            }
+        }
+    }
+
+    /** Idle soldiers board empty boats; loaded boats sail to the best landing. */
+    private fun useBoats() {
+        val boats = game.units.filter { it.fraction == fraction && it.kind == UnitKind.BOAT && it.isReadyToMove }
+        for (boat in boats) {
+            val b = boat.currentHex
+            if (!boat.hasCargo) {
+                val passenger = (0 until 6).map { b.adjacent(it).unit }
+                    .filterNotNull().filter { it.canConquer && it.kind != UnitKind.SCOUT && game.canEmbark(it, b) }
+                    .maxByOrNull { it.strength } ?: continue
+                game.embark(passenger, b)
+            }
+            val target = game.boatTargets(boat).maxByOrNull { landingValue(it) } ?: continue
+            if (landingValue(target) <= 0) continue
+            game.sail(boat, target)
+        }
+    }
+
+    private fun landingValue(h: Hex): Int {
+        if (h.sameFraction(fraction)) return if ((0 until 6).any { h.adjacent(it).let { n -> n.active && !n.sameFraction(fraction) } }) 1 else 0
+        var v = 10
+        if (h.landmark == Landmark.TREASURE) v += 40
+        if (h.landmark != Landmark.NONE) v += 10
+        if (h.objectInside == Obj.TOWN) v += 30
+        if (!h.isNeutral) v += 15 + game.getHexIncome(h)
+        // a beachhead far from home founds a new colony; prefer that to nibbling our own island's edge
+        if ((0 until 6).none { h.adjacent(it).let { n -> n.active && n.sameFraction(fraction) } }) v += 5
+        return v
     }
 
     protected fun moveAfkUnits() {

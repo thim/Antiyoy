@@ -33,9 +33,12 @@ class MenuScreen(private val app: App) : Container() {
         text(Str.TITLE, minOf(96 * ui, h * 0.09), Colors.WHITE, font, TextAlignment.MIDDLE_CENTER) { xy(w / 2, h * 0.05 + hexSize * 2.1) }
 
         val bw = minOf(w * 0.8, 520 * ui)
-        val bh = minOf(78 * ui, h * 0.062)
+        val top = h * 0.05 + hexSize * 3.4
+        val options = 8
+        // the buttons shrink so that all options, the play button and the hints fit on a phone
+        val bh = minOf(78 * ui, h * 0.062, (h * 0.9 - top) / (options * 1.2 + 1.9))
         val ts = bh / 78 * 32
-        var y = h * 0.05 + hexSize * 3.4
+        var y = top
         fun option(text: String, action: () -> Unit) {
             uiButton(bw, bh, font, text, textSize = ts).apply {
                 xy((w - bw) / 2, y)
@@ -48,6 +51,7 @@ class MenuScreen(private val app: App) : Container() {
             y += bh * 1.2
         }
         option("${Str.SIZE}: ${Str.SIZE_NAMES[s.sizeIndex]}") { s = s.copy(sizeIndex = (s.sizeIndex + 1) % 4) }
+        option(if (s.archipelago) Str.MAP_ARCHIPELAGO else Str.MAP_CONTINENT) { s = s.copy(archipelago = !s.archipelago) }
         option("${Str.COLORS}: ${s.colors}") {
             val c = if (s.colors >= 7) 2 else s.colors + 1
             s = s.copy(colors = c, humans = minOf(s.humans, c))

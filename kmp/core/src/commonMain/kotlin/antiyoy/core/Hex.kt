@@ -10,6 +10,25 @@ class Hex internal constructor(val index1: Int, val index2: Int, internal val fi
     var unit: GameUnit? = null
         internal set
 
+    /** Archipelago: shallow water a bridge can be built on (generated; stays true after the bridge). */
+    var shallow = false
+        internal set
+
+    /** Archipelago: land made from a shallow by a bridge. */
+    var bridge = false
+        internal set
+
+    /** Archipelago: hex of the fishing island (its coast yields +1 to a province with a port). */
+    var fishing = false
+        internal set
+
+    /** Archipelago special on this hex ([Landmark]). */
+    var landmark = Landmark.NONE
+        internal set
+
+    /** Land next to water (or to the map edge). */
+    fun isCoastal() = active && (0 until 6).any { !adjacent(it).active }
+
     /** Position in logical field coordinates (y grows upwards, as in libGDX). */
     val x: Float = field.fieldPosX + field.hexStep2 * index2 * SIN60
     val y: Float = field.fieldPosY + field.hexStep1 * index1 + field.hexStep2 * index2 * COS60
@@ -45,7 +64,7 @@ class Hex internal constructor(val index1: Int, val index2: Int, internal val fi
     fun containsTree() = objectInside == Obj.PALM || objectInside == Obj.PINE
     fun containsObject() = objectInside > 0
     fun containsTower() = objectInside == Obj.TOWER || objectInside == Obj.STRONG_TOWER
-    fun containsBuilding() = objectInside == Obj.TOWN || objectInside == Obj.TOWER ||
+    fun containsBuilding() = objectInside == Obj.TOWN || objectInside == Obj.TOWER || objectInside == Obj.PORT ||
             objectInside == Obj.FARM || objectInside == Obj.STRONG_TOWER || objectInside == Obj.WALL
     fun containsUnit() = unit != null
 
@@ -97,6 +116,7 @@ class Hex internal constructor(val index1: Int, val index2: Int, internal val fi
                 Obj.TOWER -> defense = maxOf(defense, 2)
                 Obj.STRONG_TOWER -> defense = maxOf(defense, 3)
             }
+            if (h.landmark == Landmark.RUIN && !h.isNeutral) defense = maxOf(defense, 1) // an abandoned castle
             val u = h.unit
             if (u != null && u !== ignoreUnit) {
                 defense = maxOf(defense, u.strength)

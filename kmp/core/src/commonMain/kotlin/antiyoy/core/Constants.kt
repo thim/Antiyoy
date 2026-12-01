@@ -13,6 +13,20 @@ object Obj {
 
     /** Defends only its own hex (port extension, not in the original game). */
     const val WALL = 8
+
+    /** Archipelago mode: lets the province hire boats on the coast next to it. */
+    const val PORT = 9
+}
+
+/** Archipelago specials, stored per hex and never destroyed (they live under whatever stands on the hex). */
+object Landmark {
+    const val NONE = 0
+    const val TREASURE = 1
+    const val LIGHTHOUSE = 2
+    const val RUIN = 3
+
+    /** Only used while generating: a fishing island marks all its hexes with [Hex.fishing] instead. */
+    const val FISHING = 4
 }
 
 /** Constants of the "generic" (Antiyoy) ruleset, port of GameRules. */
@@ -33,6 +47,9 @@ object Rules {
     const val PRICE_MONK = 15
     const val PRICE_CATAPULT = 30
     const val PRICE_SHIELD = 15
+    const val PRICE_PORT = 15
+    const val PRICE_BRIDGE = 20
+    const val PRICE_BOAT = 15
 
     const val FARM_INCOME = 4
     const val TREE_CUT_REWARD = 3
@@ -46,6 +63,8 @@ object Rules {
     const val TAX_MONK = 2
     const val TAX_CATAPULT = 6
     const val TAX_SHIELD = 2
+    const val TAX_PORT = 1
+    const val TAX_BOAT = 2
 
     const val SCOUT_STRENGTH = 1
     const val SCOUT_MOVE_LIMIT = 7
@@ -65,6 +84,17 @@ object Rules {
 
     /** Shield bearer: strength 1, never attacks; its hex and its neighbours of its color are safe from catapults. */
     const val SHIELD_STRENGTH = 1
+
+    /** Archipelago: boats sail this many water hexes; shallows are water runs this short between islands. */
+    const val BOAT_RANGE = 6
+    const val MAX_SHALLOW_LENGTH = 4
+
+    /** Gold a landing brings along to found a colony on a new island (taken from the boat's province). */
+    const val COLONY_MONEY = 10
+    const val TREASURE_GOLD = 20
+    const val FISH_INCOME = 1
+    const val PORT_SIGHT = 3
+    const val LIGHTHOUSE_SIGHT = 6
 
     /** A mercenary fights during the turn it is hired and the next two, then leaves. */
     const val MERCENARY_TURNS = 3

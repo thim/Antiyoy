@@ -43,6 +43,8 @@ object Str {
     const val STATS_YOU = "Você"
     const val STATS_OUT = "eliminado"
     const val STATS_FOGGED = "escondido pela névoa"
+    const val MAP_CONTINENT = "Terreno: continente"
+    const val MAP_ARCHIPELAGO = "Terreno: arquipélago"
     const val FOG_ON = "Névoa de guerra: sim"
     const val FOG_OFF = "Névoa de guerra: não"
     const val STATS_LEGEND_1 = "Ataque: força somada das unidades que conquistam"
@@ -65,6 +67,7 @@ object Str {
     const val PER_TURN = "por turno"
     const val TAP_TO_CLOSE = "Toque para fechar"
     const val HOLD_FOR_HELP = "Segure um botão para ver o que a peça faz"
+    const val TREASURE = "Tesouro"
     const val NEW_PIECE = "Peça nova (não existe no jogo original)"
 
     /** Name and rule summary shown when a build button is held. */
@@ -84,6 +87,9 @@ object Str {
         antiyoy.core.BuildAction.WALL -> "Muralha" to "Defesa 2 só na própria casa; não protege as vizinhas. Barata e sem manutenção."
         antiyoy.core.BuildAction.FARM -> "Fazenda" to "Rende +4 por turno (+2 no inverno). Precisa ficar ao lado do castelo ou de outra fazenda; cada nova custa 2 a mais."
         antiyoy.core.BuildAction.TREE -> "Árvore" to "Planta uma árvore."
+        antiyoy.core.BuildAction.PORT -> "Porto" to "Constrói-se numa casa da costa. Permite ter barcos ao lado dele, enxerga 3 casas e faz a costa de pesca render +1 por casa."
+        antiyoy.core.BuildAction.BRIDGE -> "Ponte" to "Transforma um raso (água clara) vizinho em terra sua. Liga ilhas próximas: soldados passam a pé."
+        antiyoy.core.BuildAction.BOAT -> "Barco" to "Fica atracado ao lado de um porto. Um soldado embarca nele e, no turno, o barco o leva por até 6 casas de mar e o desembarca: atacando, ou fundando uma colônia numa ilha livre. Não navega no inverno."
     }
 
     /** Greedy word wrap for a monospace-ish estimate of [maxChars] per line. */

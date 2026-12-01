@@ -4,13 +4,16 @@ enum class BuildAction(val unitStrength: Int, val unitKind: UnitKind? = null) {
     UNIT_1(1, UnitKind.SOLDIER), UNIT_2(2, UnitKind.SOLDIER), UNIT_3(3, UnitKind.SOLDIER), UNIT_4(4, UnitKind.SOLDIER),
     SCOUT(Rules.SCOUT_STRENGTH, UnitKind.SCOUT), MERCENARY(Rules.MERCENARY_STRENGTH, UnitKind.MERCENARY),
     ARCHER(1, UnitKind.ARCHER), MONK(Rules.MONK_STRENGTH, UnitKind.MONK), CATAPULT(Rules.CATAPULT_STRENGTH, UnitKind.CATAPULT),
-    SHIELD(Rules.SHIELD_STRENGTH, UnitKind.SHIELD),
-    TOWER(0), STRONG_TOWER(0), WALL(0), FARM(0), TREE(0);
+    SHIELD(Rules.SHIELD_STRENGTH, UnitKind.SHIELD), BOAT(0, UnitKind.BOAT),
+    TOWER(0), STRONG_TOWER(0), WALL(0), FARM(0), TREE(0), PORT(0), BRIDGE(0);
+
+    /** Archipelago pieces: offered only on archipelago maps, whatever the "new pieces" option says. */
+    val isNaval get() = this == PORT || this == BRIDGE || this == BOAT
 
     val isUnit get() = unitKind != null
 
     /** Not in the original game; hidden when [GameConfig.newPieces] is off. */
-    val isNewPiece get() = this == WALL || (unitKind != null && unitKind != UnitKind.SOLDIER)
+    val isNewPiece get() = this == WALL || (unitKind != null && unitKind != UnitKind.SOLDIER && unitKind != UnitKind.BOAT)
 
     /** Units that conquer can also be bought straight onto an attackable hex next to the province. */
     val canConquer get() = unitKind?.canConquer == true
@@ -51,6 +54,8 @@ class PlayerController(val game: Game) {
         BuildAction.TREE -> Rules.PRICE_TREE
         BuildAction.WALL -> Rules.PRICE_WALL
         BuildAction.ARCHER -> Rules.PRICE_ARCHER
+        BuildAction.PORT -> Rules.PRICE_PORT
+        BuildAction.BRIDGE -> Rules.PRICE_BRIDGE
         else -> game.unitPrice(action.unitKind!!, action.unitStrength)
     }
 
@@ -58,7 +63,8 @@ class PlayerController(val game: Game) {
     fun upkeep(action: BuildAction): Int = when (action) {
         BuildAction.TOWER -> Rules.TAX_TOWER
         BuildAction.STRONG_TOWER -> Rules.TAX_STRONG_TOWER
-        BuildAction.WALL, BuildAction.FARM, BuildAction.TREE -> 0
+        BuildAction.WALL, BuildAction.FARM, BuildAction.TREE, BuildAction.BRIDGE -> 0
+        BuildAction.PORT -> Rules.TAX_PORT
         else -> game.unitTax(action.unitKind!!, action.unitStrength)
     }
 
@@ -71,7 +77,8 @@ class PlayerController(val game: Game) {
 
     fun tap(hex: Hex?) {
         if (!isActive) return
-        if (hex == null || !hex.active) {
+        val bridging = buildAction == BuildAction.BRIDGE && hex != null && hex.shallow && !hex.active
+        if (hex == null || (!hex.active && !bridging)) {
             deselectAll()
             return
         }
@@ -94,7 +101,7 @@ class PlayerController(val game: Game) {
             applyUnitMove(unit, hex)
         }
         // select province
-        if (game.isCurrentTurn(hex.fraction) && hasNeighbourWithFraction(hex, game.turn)) {
+        if (game.isCurrentTurn(hex.fraction) && (hasNeighbourWithFraction(hex, game.turn) || game.getProvinceByHex(hex) != null)) {
             applyProvinceSelection(hex)
         }
         // select unit or move peacefully
@@ -103,7 +110,9 @@ class PlayerController(val game: Game) {
             if (sel == null) {
                 val u = hex.unit
                 if (u != null && u.isReadyToMove && game.isCurrentTurn(u.fraction)) selectUnit(u)
-            } else if (hex.inMoveZone && game.isCurrentTurn(hex.fraction) && game.canUnitMoveToFriendlyHex(sel, hex)) {
+            } else if (hex.inMoveZone && game.isCurrentTurn(hex.fraction) &&
+                (game.canUnitMoveToFriendlyHex(sel, hex) || game.canEmbark(sel, hex))
+            ) {
                 applyUnitMove(sel, hex)
             }
         }
@@ -112,6 +121,7 @@ class PlayerController(val game: Game) {
 
     fun chooseBuild(action: BuildAction) {
         if (action.isNewPiece && !game.config.newPieces) return
+        if (action.isNaval && !game.config.archipelago) return
         if (!isActive) return
         val province = selectedProvince ?: return
         hideMoveZone()
@@ -120,6 +130,9 @@ class PlayerController(val game: Game) {
         when {
             action.canConquer -> showMoveZone(game.detectMoveZone(province.hexList[0], action.unitStrength))
             action == BuildAction.FARM -> showMoveZone(MoveZoneDetection.detectForFarm(game, province))
+            action == BuildAction.BRIDGE -> showSpots(game.bridgeSpots(province))
+            action == BuildAction.PORT -> showSpots(province.hexList.filter { it.isCoastal() && it.isFree() })
+            action == BuildAction.BOAT -> showSpots(province.hexList.filter { game.canDockBoat(province, it) })
         }
         changed()
     }
@@ -190,11 +203,27 @@ class PlayerController(val game: Game) {
         selectedUnit = unit
         buildAction = null
         val zone = game.detectMoveZone(unit)
-        for (h in game.conversionTargets(unit) + game.catapultTargets(unit)) {
+        for (h in game.conversionTargets(unit) + game.catapultTargets(unit) + game.boatTargets(unit)) {
             h.inMoveZone = true
             zone.add(h)
         }
+        // an empty boat of ours within reach can be boarded
+        val reach = zone.toHashSet().also { it.add(unit.currentHex) }
+        for (b in game.units) {
+            val h = b.currentHex
+            if (h in reach || !game.canEmbark(unit, h)) continue
+            if ((0 until 6).any { h.adjacent(it) in reach }) {
+                h.inMoveZone = true
+                zone.add(h)
+            }
+        }
         showMoveZone(zone)
+    }
+
+    /** Highlights where the chosen piece can go (bridges: shallows; ports and boats: coast). */
+    private fun showSpots(spots: List<Hex>) {
+        for (h in spots) h.inMoveZone = true
+        showMoveZone(spots)
     }
 
     private fun showMoveZone(zone: List<Hex>) {
@@ -221,6 +250,8 @@ class PlayerController(val game: Game) {
         recordAction {
             if (unit.kind == UnitKind.MONK && !target.sameFraction(unit.currentHex)) return@recordAction game.convertUnit(unit, target)
             if (unit.kind == UnitKind.CATAPULT && !target.sameFraction(unit.currentHex)) return@recordAction game.fireCatapult(unit, target)
+            if (unit.kind == UnitKind.BOAT) return@recordAction game.sail(unit, target)
+            if (game.canEmbark(unit, target)) return@recordAction game.embark(unit, target)
             val before = unit.currentHex
             val hadUnit = target.unit
             game.moveUnit(unit, target, province)
@@ -240,7 +271,12 @@ class PlayerController(val game: Game) {
         val action = buildAction ?: return
         val province = selectedProvince
         if (province != null) {
-            if (canBuildOnHex(hex, action)) {
+            if (action == BuildAction.BRIDGE) {
+                if (hex in game.bridgeSpots(province)) {
+                    recordAction { game.buildBridge(province, hex) }
+                    reselect(hex)
+                }
+            } else if (canBuildOnHex(hex, action)) {
                 recordAction { buildOnOwnHex(province, hex, action) }
                 reselect(hex)
             } else if (action.canConquer && hex.inMoveZone && !game.isCurrentTurn(hex.fraction) &&
@@ -261,6 +297,8 @@ class PlayerController(val game: Game) {
         BuildAction.FARM -> !hex.containsTree() && !hex.containsUnit() && game.buildFarm(province, hex)
         BuildAction.TREE -> hex.isFree() && game.buildTree(province, hex)
         BuildAction.WALL -> !hex.containsTree() && game.buildWall(province, hex)
+        BuildAction.PORT -> game.buildPort(province, hex)
+        BuildAction.BRIDGE -> false
         else -> game.buildUnit(province, hex, action.unitStrength, action.unitKind!!)
     }
 

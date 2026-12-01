@@ -12,12 +12,16 @@ object Fog {
     const val CASTLE = 4
     const val STRONG_TOWER = 5
 
-    fun sightOf(hex: Hex): Int = when {
-        hex.unit != null -> UNIT
-        hex.objectInside == Obj.TOWER -> TOWER
-        hex.objectInside == Obj.TOWN -> CASTLE
-        hex.objectInside == Obj.STRONG_TOWER -> STRONG_TOWER
-        else -> LAND
+    fun sightOf(hex: Hex): Int {
+        val base = when {
+            hex.unit != null -> UNIT
+            hex.objectInside == Obj.TOWER -> TOWER
+            hex.objectInside == Obj.TOWN -> CASTLE
+            hex.objectInside == Obj.STRONG_TOWER -> STRONG_TOWER
+            hex.objectInside == Obj.PORT -> Rules.PORT_SIGHT
+            else -> LAND
+        }
+        return if (hex.landmark == Landmark.LIGHTHOUSE) maxOf(base, Rules.LIGHTHOUSE_SIGHT) else base
     }
 }
 

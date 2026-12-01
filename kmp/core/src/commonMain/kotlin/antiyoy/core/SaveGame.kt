@@ -9,7 +9,7 @@ object SaveGame {
 
     fun encode(game: Game): String {
         val c = game.config
-        val cfg = listOf(c.fractionsQuantity, c.playersNumber, c.difficulty, c.levelSize, c.seed, c.genProvinces, if (c.newPieces) 1 else 0, if (c.newRules) 1 else 0, if (c.fogOfWar) 1 else 0)
+        val cfg = listOf(c.fractionsQuantity, c.playersNumber, c.difficulty, c.levelSize, c.seed, c.genProvinces, if (c.newPieces) 1 else 0, if (c.newRules) 1 else 0, if (c.fogOfWar) 1 else 0, if (c.archipelago) 1 else 0)
         return HEADER + "\n" + cfg.joinToString(" ") + "\n" + game.takeSnapshot().encode()
     }
 
@@ -23,6 +23,7 @@ object SaveGame {
             levelSize = v[3].toInt(), seed = v[4].toLong(), genProvinces = v[5].toInt(), newPieces = v[6] == "1",
             newRules = v.getOrNull(7)?.let { it == "1" } ?: (v[6] == "1"),
             fogOfWar = v.getOrNull(8) == "1",
+            archipelago = v.getOrNull(9) == "1",
         )
         val game = Game.create(config)
         val snapshot = Snapshot.decode(lines.drop(2))

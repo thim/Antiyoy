@@ -26,6 +26,10 @@ internal class MapGeneratorGeneric(private val game: Game, private val random: R
 
     fun generateMap() {
         field.recreateMatrix()
+        if (game.config.archipelago) {
+            generateArchipelago()
+            return
+        }
         createLand()
         addTrees()
         var guard = 0
@@ -456,6 +460,153 @@ internal class MapGeneratorGeneric(private val game: Game, private val random: R
                 list.remove(excluded)
                 excluded.fraction = Rules.NEUTRAL_FRACTION
             }
+        }
+    }
+
+    // ------------------------------------------------------------ archipelago
+
+    private class Island(val center: Hex, val radius: Int, val kingdom: Int) {
+        val hexes = ArrayList<Hex>()
+    }
+
+    /**
+     * One island per kingdom plus a few smaller neutral ones, kept apart by open sea; nearest islands are linked by
+     * shallows (water a bridge can be built on). Neutral islands get a special: treasure, fishing, lighthouse or ruin.
+     */
+    private fun generateArchipelago() {
+        val (kingdomR, neutralR, neutrals) = when (game.config.levelSize) {
+            LevelSize.SMALL -> Triple(2, 1, 2)
+            LevelSize.MEDIUM -> Triple(3, 2, 3)
+            LevelSize.BIG -> Triple(3, 2, 5)
+            else -> Triple(4, 2, 6)
+        }
+        var islands: List<Island> = emptyList()
+        for (attempt in 0 until 400) {
+            deactivateHexes()
+            val shrink = if (attempt > 200) 1 else 0
+            islands = placeIslands(maxOf(1, kingdomR - shrink), maxOf(1, neutralR - shrink), neutrals, gap = if (attempt > 300) 2 else 3) ?: continue
+            for (isl in islands) spawnIsland(isl.center, isl.radius + 1)
+            cutOffHexesOutsideOfBounds()
+            if (assignIslandHexes(islands) && islands.filter { it.kingdom >= 0 }.all { it.hexes.size >= 4 }) break
+            islands = emptyList()
+        }
+        check(islands.isNotEmpty()) { "Archipelago generation failed" }
+        markShallows(islands)
+        addTrees()
+        for (isl in islands.filter { it.kingdom >= 0 }) {
+            for (h in isl.hexes) h.fraction = Rules.NEUTRAL_FRACTION
+            val start = isl.hexes.minBy { field.distance(it, isl.center) }
+            start.setFractionTracked(isl.kingdom)
+            spawnProvince(start, 2)
+            if (detectProvince(start).size < 2) {
+                (0 until 6).map { start.adjacent(it) }.firstOrNull { it.active }?.let { it.fraction = isl.kingdom }
+            }
+        }
+        placeSpecials(islands.filter { it.kingdom < 0 })
+        field.nullHex.active = false
+    }
+
+    private fun placeIslands(kingdomR: Int, neutralR: Int, neutrals: Int, gap: Int): List<Island>? {
+        val result = ArrayList<Island>()
+        val wanted = (0 until game.fractionsQuantity).map { kingdomR to it } + (0 until neutrals).map { neutralR to -1 }
+        for ((r, kingdom) in wanted) {
+            var placed = false
+            for (tries in 0 until 300) {
+                val c = getRandomHexInsideBounds()
+                if (result.any { field.distance(it.center, c) < it.radius + r + gap + 2 }) continue
+                result.add(Island(c, r, kingdom))
+                placed = true
+                break
+            }
+            if (!placed && kingdom >= 0) return null
+        }
+        return if (result.size > game.fractionsQuantity) result else null
+    }
+
+    /** Splits the land into connected islands; false when two planned islands grew into one. */
+    private fun assignIslandHexes(islands: List<Island>): Boolean {
+        clearGenFlags()
+        for (isl in islands) {
+            isl.hexes.clear()
+            val start = if (isl.center.active) isl.center else return false
+            if (start.genFlag) return false
+            val queue = ArrayDeque<Hex>()
+            queue.add(start)
+            start.genFlag = true
+            while (queue.isNotEmpty()) {
+                val h = queue.removeFirst()
+                isl.hexes.add(h)
+                for (d in 0 until 6) {
+                    val n = h.adjacent(d)
+                    if (n.active && !n.genFlag) {
+                        n.genFlag = true
+                        queue.add(n)
+                    }
+                }
+            }
+        }
+        // stray land that belongs to no planned island is dropped
+        for (h in active.toList()) if (!h.genFlag) deactivateHex(h)
+        return true
+    }
+
+    /** Each island gets a shallow path (water, at most [Rules.MAX_SHALLOW_LENGTH] hexes) to its nearest neighbour. */
+    private fun markShallows(islands: List<Island>) {
+        for (row in field.cells) for (h in row) h.shallow = false
+        val done = HashSet<Pair<Int, Int>>()
+        for ((i, isl) in islands.withIndex()) {
+            val j = islands.indices.filter { it != i }.minByOrNull { field.distance(islands[it].center, isl.center) } ?: continue
+            val key = minOf(i, j) to maxOf(i, j)
+            if (!done.add(key)) continue
+            val path = waterPath(isl, islands[j]) ?: continue
+            if (path.size <= Rules.MAX_SHALLOW_LENGTH) for (h in path) h.shallow = true
+        }
+    }
+
+    /** Shortest run of water hexes leading from island [a] to island [b] (breadth first), or null. */
+    private fun waterPath(a: Island, b: Island): List<Hex>? {
+        val target = b.hexes.toHashSet()
+        val prev = HashMap<Hex, Hex?>()
+        val queue = ArrayDeque<Hex>()
+        for (h in a.hexes) for (d in 0 until 6) {
+            val n = h.adjacent(d)
+            if (!n.active && !n.isNullHex && isHexInsideBounds(n) && n !in prev) {
+                prev[n] = null
+                queue.add(n)
+            }
+        }
+        while (queue.isNotEmpty()) {
+            val h = queue.removeFirst()
+            for (d in 0 until 6) {
+                val n = h.adjacent(d)
+                if (n in target) {
+                    val path = ArrayList<Hex>()
+                    var c: Hex? = h
+                    while (c != null) { path.add(c); c = prev[c] }
+                    return path
+                }
+                if (n.active || n.isNullHex || !isHexInsideBounds(n) || n in prev) continue
+                prev[n] = h
+                queue.add(n)
+            }
+        }
+        return null
+    }
+
+    private fun placeSpecials(neutral: List<Island>) {
+        val kinds = listOf(Landmark.TREASURE, Landmark.FISHING, Landmark.LIGHTHOUSE, Landmark.RUIN).shuffled(random)
+        for ((k, isl) in neutral.withIndex()) {
+            val kind = kinds[k % kinds.size]
+            if (kind == Landmark.FISHING) {
+                for (h in isl.hexes) h.fishing = true
+                continue
+            }
+            val spot = when (kind) {
+                Landmark.LIGHTHOUSE -> isl.hexes.filter { it.isCoastal() }.maxByOrNull { field.distance(it, isl.center) } ?: isl.center
+                else -> isl.hexes.minBy { field.distance(it, isl.center) }
+            }
+            if (spot.containsTree()) spot.objectInside = Obj.NONE
+            spot.landmark = kind
         }
     }
 

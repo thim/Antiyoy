@@ -65,6 +65,19 @@ Os diretórios de distribuição são estáticos: sirva com qualquer servidor HT
   uma torre, a 3; o castelo, a 4; uma torre forte, a 5 (`core/.../Fog.kt`). O que fica sob a névoa não é desenhado
   (nem selos de defesa e ataque), e o resumo dos reinos esconde os números dos outros. Com vários humanos, o mapa
   segue quem está jogando. A IA continua vendo tudo, como no original.
+- **Terreno: continente/arquipélago** no menu (peça nova, não existe no original). No arquipélago
+  (`MapGeneratorGeneric.generateArchipelago`), cada reino começa sozinho numa ilha e há ilhas neutras entre elas.
+  Ilhas vizinhas a até 4 casas são ligadas por **rasos** (água clara). Peças navais, só nesse modo:
+  - **Ponte** (20): vira um raso vizinho em terra sua; soldados passam a pé.
+  - **Porto** (15, manutenção 1): numa casa da costa; enxerga 3 casas.
+  - **Barco** (15, manutenção 2): atraca ao lado de um porto e não sai do lugar. Um soldado embarca (segue pagando a
+    manutenção dele) e, no turno, o barco o leva por até 6 casas de mar: ele desembarca atacando, ou funda uma
+    **colônia** numa ilha livre, que recebe até 10 de ouro do reino e ganha castelo ao chegar a 2 casas com uma livre.
+    No inverno o mar congela e os barcos ficam no porto.
+  - Ilhas neutras com **tesouro** (+20 uma vez para quem tomar), **farol** (enxerga 6 casas), **ruína** (defesa 1 para
+    o dono) e **pesca** (com um porto no reino, +1 por casa de costa da ilha).
+  A IA, em todos os níveis, constrói pontes, porto e barco quando a ilha acaba, embarca soldados parados e escolhe o
+  desembarque (tesouro, castelo inimigo, ilha nova).
 - **Resumo dos reinos:** o botão de gráfico na coluna lateral abre uma tabela com cada reino, do maior para o menor:
   ataque (força somada das unidades que conquistam e a mais forte), defesa média das casas e fortificações,
   dinheiro, renda, manutenção e saldo por turno (`core/.../Stats.kt`).
@@ -123,7 +136,7 @@ Os desenhos das outras peças propostas estão em `art/sprites_extra.py`.
 
 ## Ainda não portado
 
-Regras Slay, diplomacia, névoa de guerra, editor de mapas, campanha, fases de usuário, replays,
+Regras Slay, diplomacia, editor de mapas, campanha, fases de usuário, replays,
 tutorial, vários saves (hoje só a partida em andamento é salva), idiomas (a interface está em pt-BR), nomes de cidades.
 Android e iOS: basta habilitar `targetAndroid()`/`targetIos()` em `build.gradle.kts`
 numa máquina com os SDKs.

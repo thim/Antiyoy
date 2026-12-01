@@ -10,6 +10,8 @@ class Snapshot private constructor(
     private class HexState(
         val i: Int, val j: Int, val fraction: Int, val obj: Int,
         val hasUnit: Boolean, val unitStrength: Int, val unitReady: Boolean, val blockTree: Boolean, val unitKind: UnitKind, val turnsLeft: Int,
+        val landmark: Int = Landmark.NONE, val bridge: Boolean = false,
+        val cargoKind: Int = -1, val cargoStrength: Int = 0, val cargoTurns: Int = -1,
     )
 
     private class ProvinceState(val hexes: List<Pair<Int, Int>>, val money: Int)
@@ -17,13 +19,25 @@ class Snapshot private constructor(
     internal fun restore(game: Game) {
         val field = game.field
         game.units.clear()
+        // bridges built after this snapshot go back to being shallows; the ones it has are rebuilt
+        val bridges = hexStates.filter { it.bridge }.map { it.i to it.j }.toHashSet()
+        for (row in field.cells) for (h in row) if (h.bridge && (h.index1 to h.index2) !in bridges) game.deactivateBridge(h)
         for (s in hexStates) {
             val hex = field[s.i, s.j]
+            if (s.bridge && !hex.active) game.activateBridge(hex, s.fraction)
             hex.fraction = s.fraction
             hex.objectInside = s.obj
             hex.unit = null
             hex.blockToTreeFromExpanding = s.blockTree
-            if (s.hasUnit) game.putUnit(hex, s.unitStrength, s.unitReady, s.unitKind, s.turnsLeft)
+            hex.landmark = s.landmark
+            if (s.hasUnit) {
+                game.putUnit(hex, s.unitStrength, s.unitReady, s.unitKind, s.turnsLeft)
+                if (s.cargoKind >= 0) hex.unit?.let { u ->
+                    u.cargoKind = UnitKind.entries[s.cargoKind]
+                    u.cargoStrength = s.cargoStrength
+                    u.cargoTurns = s.cargoTurns
+                }
+            }
         }
         game.provinces.clear()
         for (p in provinceStates) {
@@ -34,9 +48,11 @@ class Snapshot private constructor(
 
     /** True when this snapshot describes exactly the active hexes of [game]'s map. */
     internal fun coversExactly(game: Game): Boolean {
-        val active = game.field.activeHexes.map { it.index1 to it.index2 }.toSet()
-        return hexStates.size == active.size && hexStates.all { (it.i to it.j) in active } &&
-            provinceStates.all { p -> p.hexes.all { it in active } }
+        val active = game.field.activeHexes.filter { !it.bridge }.map { it.index1 to it.index2 }.toSet()
+        val mine = hexStates.filter { !it.bridge }.map { it.i to it.j }.toSet()
+        val bridgesOk = hexStates.filter { it.bridge }.all { game.field.getHex(it.i, it.j)?.shallow == true }
+        val all = mine + hexStates.filter { it.bridge }.map { it.i to it.j }
+        return mine == active && bridgesOk && provinceStates.all { p -> p.hexes.all { it in all } }
     }
 
     /** One line per section; numbers only, so it survives any storage. */
@@ -44,7 +60,8 @@ class Snapshot private constructor(
         append(turn).append(' ').append(turnsMade).append('\n')
         hexStates.joinTo(this, ";") {
             listOf(it.i, it.j, it.fraction, it.obj, if (it.hasUnit) 1 else 0, it.unitStrength, if (it.unitReady) 1 else 0,
-                if (it.blockTree) 1 else 0, it.unitKind.ordinal, it.turnsLeft).joinToString(",")
+                if (it.blockTree) 1 else 0, it.unitKind.ordinal, it.turnsLeft,
+                it.landmark, if (it.bridge) 1 else 0, it.cargoKind, it.cargoStrength, it.cargoTurns).joinToString(",")
         }
         append('\n')
         provinceStates.joinTo(this, "|") { p -> "${p.money}:" + p.hexes.joinToString(",") { "${it.first}.${it.second}" } }
@@ -55,7 +72,10 @@ class Snapshot private constructor(
             val (turn, made) = lines[0].trim().split(' ').map { it.toInt() }
             val hexes = lines[1].split(';').filter { it.isNotBlank() }.map { e ->
                 val v = e.split(',').map { it.toInt() }
-                HexState(v[0], v[1], v[2], v[3], v[4] == 1, v[5], v[6] == 1, v[7] == 1, UnitKind.entries[v[8]], v[9])
+                HexState(
+                    v[0], v[1], v[2], v[3], v[4] == 1, v[5], v[6] == 1, v[7] == 1, UnitKind.entries[v[8]], v[9],
+                    v.getOrElse(10) { Landmark.NONE }, v.getOrElse(11) { 0 } == 1, v.getOrElse(12) { -1 }, v.getOrElse(13) { 0 }, v.getOrElse(14) { -1 },
+                )
             }
             val provinces = lines.getOrElse(2) { "" }.split('|').filter { it.isNotBlank() }.map { p ->
                 val (money, list) = p.split(':', limit = 2)
@@ -70,6 +90,7 @@ class Snapshot private constructor(
                     it.index1, it.index2, it.fraction, it.objectInside,
                     it.unit != null, it.unit?.strength ?: 0, it.unit?.isReadyToMove ?: false, it.blockToTreeFromExpanding,
                     it.unit?.kind ?: UnitKind.SOLDIER, it.unit?.turnsLeft ?: -1,
+                    it.landmark, it.bridge, it.unit?.cargoKind?.ordinal ?: -1, it.unit?.cargoStrength ?: 0, it.unit?.cargoTurns ?: -1,
                 )
             }
             val provinces = game.provinces.map { p ->

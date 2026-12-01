@@ -37,7 +37,14 @@ class Province internal constructor(private val game: Game, hexes: List<Hex>) {
 
     val profit: Int get() = income - taxes
 
-    val income: Int get() = hexList.sumOf { game.getHexIncome(it) }
+    val income: Int get() = hexList.sumOf { game.getHexIncome(it) } + fishIncome
+
+    /** Archipelago: with a port, each coastal hex of the fishing island yields a little more. */
+    private val fishIncome: Int
+        get() {
+            if (!game.config.archipelago || hexList.none { it.objectInside == Obj.PORT }) return 0
+            return hexList.count { it.fishing && it.isCoastal() && !it.containsTree() } * Rules.FISH_INCOME
+        }
 
     val taxes: Int get() = hexList.sumOf { game.getHexTax(it) }
 
