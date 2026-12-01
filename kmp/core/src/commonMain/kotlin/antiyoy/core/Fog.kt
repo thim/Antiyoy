@@ -1,0 +1,39 @@
+package antiyoy.core
+
+/**
+ * Fog of war, as in the original game: every hex of a kingdom lights the hexes around it, further for what
+ * stands on it — 1 for bare land, 2 for a unit, 3 for a tower, 4 for the castle, 5 for a strong tower.
+ * Distance is counted on the grid, over water too.
+ */
+object Fog {
+    const val LAND = 1
+    const val UNIT = 2
+    const val TOWER = 3
+    const val CASTLE = 4
+    const val STRONG_TOWER = 5
+
+    fun sightOf(hex: Hex): Int = when {
+        hex.unit != null -> UNIT
+        hex.objectInside == Obj.TOWER -> TOWER
+        hex.objectInside == Obj.TOWN -> CASTLE
+        hex.objectInside == Obj.STRONG_TOWER -> STRONG_TOWER
+        else -> LAND
+    }
+}
+
+/** Hexes [viewer] can see: around its own land, plus everything when fog is off or it owns nothing. */
+fun Game.visibleHexes(viewer: Int): Set<Hex> {
+    val own = field.activeHexes.filter { it.fraction == viewer }
+    if (!config.fogOfWar || own.isEmpty()) return field.activeHexes.toHashSet()
+    val seen = HashSet<Hex>()
+    for (h in own) {
+        val r = Fog.sightOf(h)
+        for (dq in -r..r) {
+            for (dr in maxOf(-r, -dq - r)..minOf(r, -dq + r)) {
+                val t = field.getHex(h.index1 + dq, h.index2 + dr) ?: continue
+                if (t.active) seen.add(t)
+            }
+        }
+    }
+    return seen
+}

@@ -61,6 +61,10 @@ Os diretórios de distribuição são estáticos: sirva com qualquer servidor HT
 - A partida é salva no navegador (localStorage) a cada jogada humana. Ao reabrir, o menu mostra **Continuar** e **Novo jogo**.
   O formato é texto (`core/.../SaveGame.kt`): a configuração, cuja semente regenera o mapa, mais um `Snapshot` do estado.
   As opções do menu também ficam salvas.
+- **Névoa de guerra: sim/não** no menu, como no original: cada casa sua ilumina o que está a 1 casa; uma unidade, a 2;
+  uma torre, a 3; o castelo, a 4; uma torre forte, a 5 (`core/.../Fog.kt`). O que fica sob a névoa não é desenhado
+  (nem selos de defesa e ataque), e o resumo dos reinos esconde os números dos outros. Com vários humanos, o mapa
+  segue quem está jogando. A IA continua vendo tudo, como no original.
 - **Resumo dos reinos:** o botão de gráfico na coluna lateral abre uma tabela com cada reino, do maior para o menor:
   ataque (força somada das unidades que conquistam e a mais forte), defesa média das casas e fortificações,
   dinheiro, renda, manutenção e saldo por turno (`core/.../Stats.kt`).

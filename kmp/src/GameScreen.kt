@@ -27,10 +27,35 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
     private val snowLayer = world.container().also { it.alpha = 0.32 }
     private val overlayLayer = world.container()
     private val borderLayer = world.container()
+
+    /**
+     * Fog of war: an opaque cloud over every hex the viewing player can't see. It sits under the sprites: what stands
+     * on a hidden hex is simply not drawn, and units on the edge of the light keep their heads.
+     */
+    private val fogLayer = world.container()
     private val objectLayer = world.container()
     private val unitLayer = world.container()
     private val defenseLayer = world.container()
     private val attackLayer = world.container()
+
+    private val fogImages = HashMap<Hex, Image>()
+
+    /** Hexes the viewing player sees; null when there is no fog. */
+    private var seenHexes: Set<Hex>? = null
+
+    /** Whose eyes the map is drawn with: the human whose turn it is, or the last one who played. */
+    private var fogViewer = 0
+
+    private fun seen(hex: Hex) = seenHexes?.contains(hex) ?: true
+
+    private fun computeFog() {
+        if (!game.config.fogOfWar || game.playersNumber == 0) {
+            seenHexes = null
+            return
+        }
+        if (game.isPlayerTurn()) fogViewer = game.turn
+        seenHexes = game.visibleHexes(fogViewer)
+    }
     private val hud = container()
 
     private val hexImages = HashMap<Hex, Image>()
@@ -86,12 +111,12 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
             }
 
             override fun onCatapultShot(from: Hex, target: Hex) {
-                showStone(from, target)
+                if (seen(from) || seen(target)) showStone(from, target)
                 if (game.isPlayerTurn() || game.isPlayerTurn(target.fraction)) assets.play("attack")
             }
 
             override fun onCapitalPlundered(hex: Hex, amount: Int, victim: Int) {
-                showFloatingText(hex, "${Str.PLUNDER} +$amount")
+                if (seen(hex)) showFloatingText(hex, "${Str.PLUNDER} +$amount")
                 if (game.isPlayerTurn() || game.isPlayerTurn(victim)) assets.play("coin")
             }
         }
@@ -118,11 +143,18 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
                 size(Size(2 * tileR, 2 * tileR * assets.hexAspect))
                 xy(hex.x - tileR, toWorldY(hex.y) - HALF_SQRT3 * tileR)
             }
+            if (game.config.fogOfWar) fogImages[hex] = fogLayer.image(assets.whiteHex) {
+                size(Size(2 * tileR, 2 * tileR * assets.hexAspect))
+                xy(hex.x - tileR, toWorldY(hex.y) - HALF_SQRT3 * tileR)
+                colorMul = RGBA(0xa7, 0xb3, 0xc0)
+            }
         }
         snowLayer.visible = game.isWinter
     }
 
     private fun refreshField() {
+        computeFog()
+        for ((hex, img) in fogImages) img.visible = !seen(hex)
         for ((hex, img) in hexImages) img.bitmap = assets.hexFor(hex.fraction)
         snowLayer.visible = game.isWinter
         refreshBorders()
@@ -140,7 +172,7 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
         val w = 0.8 * hs
         val h = w * 112 / 96
         for (hex in game.field.activeHexes) {
-            if (hex.isNeutral) continue
+            if (hex.isNeutral || !seen(hex)) continue
             val d = hex.getDefenseNumber().coerceAtMost(5)
             if (d <= 0) continue
             defenseLayer.image(assets.defenseBadges[d]) {
@@ -159,6 +191,7 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
             for (dir in 0 until 3) { // each pair once
                 val adj = hex.adjacent(dir)
                 if (!adj.active || adj.fraction == hex.fraction) continue
+                if (!seen(hex) || !seen(adj)) continue
                 drawEdge(hex, adj, half, thickness, Colors.BLACK.withAd(0.3))
             }
         }
@@ -193,7 +226,7 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
 
     private fun refreshObjects() {
         objectLayer.removeChildren()
-        val withObjects = game.field.activeHexes.filter { it.containsObject() }.sortedByDescending { it.y }
+        val withObjects = game.field.activeHexes.filter { it.containsObject() && seen(it) }.sortedByDescending { it.y }
         for (hex in withObjects) {
             val bmp = objectBitmap(hex) ?: continue
             objectLayer.image(bmp) {
@@ -299,6 +332,12 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
         // draw order: units further up first
         val ordered = unitViews.values.sortedByDescending { it.unit.currentHex.y }
         for ((i, v) in ordered.withIndex()) unitLayer.addChildAt(v.image, i)
+        for (v in unitViews.values) {
+            val show = seen(v.unit.currentHex)
+            v.image.visible = show
+            v.badge?.visible = show
+            v.timer?.visible = show
+        }
     }
 
     private fun refreshOverlay() {
@@ -762,7 +801,11 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
     private fun showStats() {
         if (overlay != null) return
         overlayRebuild = { showStats() }
-        val all = game.allKingdomStats().sortedWith(compareBy<KingdomStats> { !it.alive }.thenByDescending { it.hexes })
+        // largest first; under fog, turn order instead, so the ranking doesn't give hidden kingdoms away
+        val all = game.allKingdomStats().sortedWith(
+            if (seenHexes != null) compareBy<KingdomStats> { !it.alive }.thenBy { it.fraction }
+            else compareBy<KingdomStats> { !it.alive }.thenByDescending { it.hexes }
+        )
         val c = Container()
         c.solidRect(screenW, screenH, RGBA(0, 0, 0, 0xA0))
         val cw = minOf(screenW * 0.94, 760 * ui)
@@ -796,9 +839,17 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
             c.image(assets.hexFor(s.fraction)) { size(Size(36 * ui, 36 * ui * assets.hexAspect)); xy(cx + pad, y + 10 * ui); alpha = dim }
             val nx = cx + pad + 46 * ui
             c.text(Str.player(s.fraction, game.playersNumber), 21 * ui, Colors.WHITE, font, TextAlignment.TOP_LEFT) { xy(nx, y + 8 * ui); alpha = dim }
-            val sub = if (s.alive) "${s.hexes} casas · ${s.units} un." else Str.STATS_OUT
+            // under fog, other kingdoms keep their numbers to themselves
+            val secret = seenHexes != null && s.fraction != fogViewer && s.alive
+            val sub = when {
+                !s.alive -> Str.STATS_OUT
+                secret -> Str.STATS_FOGGED
+                else -> "${s.hexes} casas · ${s.units} un."
+            }
             c.text(sub, 14 * ui, quiet, font, TextAlignment.TOP_LEFT) { xy(nx, y + 36 * ui); alpha = dim }
-            if (s.alive) {
+            if (s.alive && secret) {
+                for (i in 0 until 4) c.text("?", 22 * ui, quiet, font, TextAlignment.TOP_CENTER) { xy(colX(i), y + 6 * ui) }
+            } else if (s.alive) {
                 val values = listOf(
                     "${s.attack}" to "máx. ${s.strongestAttacker}",
                     Str.decimal(s.averageDefense) to "${s.fortifications} fort.",

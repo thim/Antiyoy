@@ -18,6 +18,8 @@ data class GameConfig(
     val newPieces: Boolean = true,
     /** Capital plunder and winter (port extensions). Off in classic mode. */
     val newRules: Boolean = newPieces,
+    /** Fog of war: each player sees only around their own land (as in the original game's option). */
+    val fogOfWar: Boolean = false,
 ) {
     init {
         require(fractionsQuantity in 2..Rules.MAX_PLAYABLE_FRACTIONS) { "fractionsQuantity must be 2..${Rules.MAX_PLAYABLE_FRACTIONS}" }

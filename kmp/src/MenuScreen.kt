@@ -33,7 +33,7 @@ class MenuScreen(private val app: App) : Container() {
         text(Str.TITLE, minOf(96 * ui, h * 0.09), Colors.WHITE, font, TextAlignment.MIDDLE_CENTER) { xy(w / 2, h * 0.05 + hexSize * 2.1) }
 
         val bw = minOf(w * 0.8, 520 * ui)
-        val bh = minOf(78 * ui, h * 0.068)
+        val bh = minOf(78 * ui, h * 0.062)
         val ts = bh / 78 * 32
         var y = h * 0.05 + hexSize * 3.4
         fun option(text: String, action: () -> Unit) {
@@ -57,6 +57,7 @@ class MenuScreen(private val app: App) : Container() {
         }
         option("${Str.DIFFICULTY}: ${Str.DIFFICULTY_NAMES[s.difficulty]}") { s = s.copy(difficulty = (s.difficulty + 1) % 5) }
         option(if (s.newPieces) Str.NEW_PIECES_ON else Str.NEW_PIECES_OFF) { s = s.copy(newPieces = !s.newPieces) }
+        option(if (s.fog) Str.FOG_ON else Str.FOG_OFF) { s = s.copy(fog = !s.fog) }
         option(if (s.sound) Str.SOUND_ON else Str.SOUND_OFF) {
             s = s.copy(sound = !s.sound)
             app.assets.soundEnabled = s.sound

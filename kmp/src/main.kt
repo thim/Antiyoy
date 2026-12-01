@@ -75,6 +75,7 @@ class App(val stage: Stage, val assets: Assets) {
             levelSize = LevelSize.ALL[s.sizeIndex],
             seed = DateTime.nowUnixMillisLong(),
             newPieces = s.newPieces,
+            fogOfWar = s.fog,
         )
         clearSave()
         current?.removeFromParent()
@@ -92,15 +93,16 @@ data class MenuSettings(
     val difficulty: Int = Difficulty.NORMAL,
     val newPieces: Boolean = true,
     val sound: Boolean = true,
+    val fog: Boolean = false,
 ) {
-    fun encode() = listOf(sizeIndex, colors, humans, difficulty, if (newPieces) 1 else 0, if (sound) 1 else 0).joinToString(" ")
+    fun encode() = listOf(sizeIndex, colors, humans, difficulty, if (newPieces) 1 else 0, if (sound) 1 else 0, if (fog) 1 else 0).joinToString(" ")
 
     companion object {
         fun decode(text: String?): MenuSettings {
             val v = text?.split(' ')?.mapNotNull { it.toIntOrNull() } ?: return MenuSettings()
             if (v.size < 6) return MenuSettings()
             val colors = v[1].coerceIn(2, 7)
-            return MenuSettings(v[0].coerceIn(0, 3), colors, v[2].coerceIn(0, colors), v[3].coerceIn(0, 4), v[4] == 1, v[5] == 1)
+            return MenuSettings(v[0].coerceIn(0, 3), colors, v[2].coerceIn(0, colors), v[3].coerceIn(0, 4), v[4] == 1, v[5] == 1, v.getOrNull(6) == 1)
         }
     }
 }
