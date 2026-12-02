@@ -221,6 +221,8 @@ class ArchipelagoTest {
         pc.tap(f.boatHex)
         val boat = f.boatHex.unit!!
         assertTrue(boat.hasCargo)
+        assertEquals(boat, pc.selectedUnit, "the loaded boat is picked at once")
+        assertTrue(pc.moveZone.isNotEmpty())
         val loaded = assertNotNull(SaveGame.decode(f.game.save()))
         assertTrue(loaded.config.archipelago)
         assertEquals(UnitKind.SOLDIER, loaded.field[f.boatHex.index1, f.boatHex.index2].unit?.cargoKind)

@@ -16,6 +16,11 @@ object Str {
     val DIFFICULTY_NAMES = listOf("Fácil", "Normal", "Difícil", "Especialista", "Balanceador")
     const val SPECTATE = "só IA"
     const val TAP_PROVINCE = "Toque numa província sua"
+    const val BOAT_EMPTY = "Barco vazio: toque num soldado e depois no barco"
+    const val BOAT_SAIL = "Toque numa costa destacada para desembarcar"
+    const val BOAT_USED = "O barco já navegou neste turno"
+    const val BOAT_FROZEN = "Inverno: o mar congelou, o barco não sai"
+    const val BOAT_NOWHERE = "Nenhuma costa a até 6 casas de mar"
     const val TURN = "Turno"
     const val VICTORY = "Vitória!"
     const val DEFEAT = "Derrota"

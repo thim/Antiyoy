@@ -655,6 +655,9 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
         }
     }
 
+    /** Why a tapped boat of ours can or can't sail, shown in the hint line until the next tap. */
+    private var boatNote: String? = null
+
     private fun refreshHud() {
         if (!::endTurnButton.isInitialized) return
         turnChip.bitmap = assets.hexFor(game.turn)
@@ -664,7 +667,7 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
         if (p != null && game.provinces.contains(p)) {
             val profit = p.profit
             moneyText.text = "${p.money}  (${if (profit >= 0) "+" else ""}$profit)"
-            infoText.text = ""
+            infoText.text = boatNote ?: ""
         } else {
             moneyText.text = "—"
             infoText.text = when {
@@ -793,6 +796,16 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
         val hex = game.field.hexAtPoint(fx, fy)
         val hadUnit = controller.selectedUnit
         controller.tap(hex)
+        boatNote = hex?.unit?.takeIf { it.kind == UnitKind.BOAT && game.isPlayerTurn() && game.isCurrentTurn(it.fraction) }?.let { b ->
+            when {
+                game.isWinter -> Str.BOAT_FROZEN
+                !b.isReadyToMove -> Str.BOAT_USED
+                !b.hasCargo -> Str.BOAT_EMPTY
+                game.boatTargets(b).isEmpty() -> Str.BOAT_NOWHERE
+                else -> Str.BOAT_SAIL
+            }
+        }
+        refreshHud()
         if (controller.selectedUnit != null && controller.selectedUnit !== hadUnit) assets.play("select_unit")
     }
 

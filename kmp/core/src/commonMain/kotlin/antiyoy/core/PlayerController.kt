@@ -104,17 +104,15 @@ class PlayerController(val game: Game) {
         if (game.isCurrentTurn(hex.fraction) && (hasNeighbourWithFraction(hex, game.turn) || game.getProvinceByHex(hex) != null)) {
             applyProvinceSelection(hex)
         }
-        // select unit or move peacefully
-        if (somethingSelected) {
-            val sel = selectedUnit
-            if (sel == null) {
-                val u = hex.unit
-                if (u != null && u.isReadyToMove && game.isCurrentTurn(u.fraction)) selectUnit(u)
-            } else if (hex.inMoveZone && game.isCurrentTurn(hex.fraction) &&
-                (game.canUnitMoveToFriendlyHex(sel, hex) || game.canEmbark(sel, hex))
-            ) {
-                applyUnitMove(sel, hex)
-            }
+        // select unit (one tap: its province gets selected with it) or move peacefully
+        val sel = selectedUnit
+        if (sel == null) {
+            val u = hex.unit
+            if (u != null && u.isReadyToMove && game.isCurrentTurn(u.fraction) && hex in selectedHexes) selectUnit(u)
+        } else if (somethingSelected && hex.inMoveZone && game.isCurrentTurn(hex.fraction) &&
+            (game.canUnitMoveToFriendlyHex(sel, hex) || game.canEmbark(sel, hex))
+        ) {
+            applyUnitMove(sel, hex)
         }
         changed()
     }
@@ -259,6 +257,9 @@ class PlayerController(val game: Game) {
         }
         selectedUnit = null
         hideMoveZone()
+        // after boarding, the boat is picked right away: its landings show without another tap
+        val boat = target.unit
+        if (boat != null && boat.kind == UnitKind.BOAT && boat.hasCargo && boat.isReadyToMove && game.boatTargets(boat).isNotEmpty()) selectUnit(boat)
     }
 
     private fun canBuildOnHex(hex: Hex, action: BuildAction): Boolean {

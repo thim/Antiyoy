@@ -115,4 +115,20 @@ class GameTest {
         }
         fail("no seed produced neutral land next to the player")
     }
+
+    @Test
+    fun oneTapSelectsAUnit() {
+        val game = Game.create(GameConfig(fractionsQuantity = 2, playersNumber = 1, seed = 3))
+        val p = game.provinces.first { it.fraction == 0 }
+        p.money = 50
+        val hex = p.hexList.first { it.isFree() }
+        game.buildUnit(p, hex, 1)
+        hex.unit!!.isReadyToMove = true
+        val pc = PlayerController(game)
+        pc.tap(hex)
+        assertEquals(hex.unit, pc.selectedUnit, "the first tap picks the unit")
+        assertTrue(pc.moveZone.isNotEmpty())
+        pc.tap(hex)
+        assertEquals(hex.unit, pc.selectedUnit, "tapping it again keeps it picked")
+    }
 }
