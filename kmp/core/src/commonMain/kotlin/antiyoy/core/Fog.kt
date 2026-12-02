@@ -25,7 +25,10 @@ object Fog {
     }
 }
 
-/** Hexes [viewer] can see: around its own land, plus everything when fog is off or it owns nothing. */
+/**
+ * Hexes [viewer] can see, sea included (so islands out of sight stay hidden): around its own land. When fog is off or it
+ * owns nothing, all the land.
+ */
 fun Game.visibleHexes(viewer: Int): Set<Hex> {
     val own = field.activeHexes.filter { it.fraction == viewer }
     if (!config.fogOfWar || own.isEmpty()) return field.activeHexes.toHashSet()
@@ -35,7 +38,7 @@ fun Game.visibleHexes(viewer: Int): Set<Hex> {
         for (dq in -r..r) {
             for (dr in maxOf(-r, -dq - r)..minOf(r, -dq + r)) {
                 val t = field.getHex(h.index1 + dq, h.index2 + dr) ?: continue
-                if (t.active) seen.add(t)
+                seen.add(t)
             }
         }
     }

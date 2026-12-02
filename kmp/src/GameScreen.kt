@@ -180,7 +180,14 @@ class GameScreen(private val app: App, private val game: Game, private val edito
                 size(Size(2 * tileR, 2 * tileR * assets.hexAspect))
                 xy(hex.x - tileR, toWorldY(hex.y) - HALF_SQRT3 * tileR)
             }
-            if (game.config.fogOfWar) fogImages[hex] = fogLayer.image(assets.whiteHex) {
+        }
+        // fog covers the sea too, over the whole map area, so hidden coasts and islands look like any other fog
+        if (game.config.fogOfWar && editor == null) {
+            val margin = 3 * game.field.hexSize
+            val area = f.cells.flatMap { it.asIterable() }.filter {
+                it.x > -margin && it.x < game.boundWidth + margin && it.y > -margin && it.y < game.boundHeight + margin
+            }
+            for (hex in (area + game.field.activeHexes).distinct().sortedByDescending { it.y }) fogImages[hex] = fogLayer.image(assets.whiteHex) {
                 size(Size(2 * tileR, 2 * tileR * assets.hexAspect))
                 xy(hex.x - tileR, toWorldY(hex.y) - HALF_SQRT3 * tileR)
                 colorMul = RGBA(0xa7, 0xb3, 0xc0)

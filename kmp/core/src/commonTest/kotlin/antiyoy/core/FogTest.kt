@@ -51,4 +51,16 @@ class FogTest {
         assertTrue(loaded.config.fogOfWar)
         assertFalse(assertNotNull(SaveGame.decode(Game.create(GameConfig(seed = 9)).save())).config.fogOfWar)
     }
+
+    @Test
+    fun fogHidesTheSeaAndFarIslands() {
+        val game = Game.create(GameConfig(fractionsQuantity = 3, playersNumber = 1, levelSize = LevelSize.MEDIUM, seed = 7, archipelago = true, fogOfWar = true))
+        val seen = game.visibleHexes(0)
+        assertTrue(seen.any { !it.active }, "the sea around our land is in sight")
+        val far = game.field.activeHexes.filter { it.fraction != 0 && game.field.activeHexes.filter { o -> o.fraction == 0 }.all { o -> game.field.distance(o, it) > 7 } }
+        assertTrue(far.isNotEmpty())
+        assertTrue(far.none { it in seen }, "far islands stay hidden")
+        val farSea = game.field.cells.flatMap { it.asIterable() }.filter { h -> !h.active && game.field.activeHexes.filter { o -> o.fraction == 0 }.all { o -> game.field.distance(o, h) > 7 } }
+        assertTrue(farSea.none { it in seen }, "so does the sea far away")
+    }
 }
