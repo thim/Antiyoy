@@ -66,23 +66,60 @@ class App(val stage: Stage, val assets: Assets) {
         current = GameScreen(this, game).addTo(stage)
     }
 
+    private fun configFrom(s: MenuSettings) = GameConfig(
+        fractionsQuantity = s.colors,
+        playersNumber = s.humans,
+        difficulty = s.difficulty,
+        levelSize = LevelSize.ALL[s.sizeIndex],
+        seed = DateTime.nowUnixMillisLong(),
+        newPieces = s.newPieces,
+        fogOfWar = s.fog,
+        archipelago = s.archipelago,
+    )
+
     fun startGame(s: MenuSettings) {
         settings = s
-        val config = GameConfig(
-            fractionsQuantity = s.colors,
-            playersNumber = s.humans,
-            difficulty = s.difficulty,
-            levelSize = LevelSize.ALL[s.sizeIndex],
-            seed = DateTime.nowUnixMillisLong(),
-            newPieces = s.newPieces,
-            fogOfWar = s.fog,
-            archipelago = s.archipelago,
-        )
         clearSave()
         current?.removeFromParent()
-        current = GameScreen(this, Game.create(config)).addTo(stage)
+        current = GameScreen(this, Game.create(configFrom(s))).addTo(stage)
+    }
+
+    // ---------------------------------------------------------------- map editor
+
+    /** Opens the map being edited (kept in storage), or a random one from the menu's choices the first time. */
+    fun openEditor() {
+        val editor = storage.getOrNull(KEY_EDITOR)?.let { MapEditor.load(it) } ?: MapEditor.generated(configFrom(settings))
+        showEditor(editor)
+    }
+
+    /** Starts over with a random map ([random]) or an empty sea, of the size, colors and terrain chosen in the menu. */
+    fun newEditorMap(random: Boolean) {
+        val c = configFrom(settings)
+        val editor = if (random) MapEditor.generated(c) else MapEditor.blank(c)
+        saveEditor(editor)
+        showEditor(editor)
+    }
+
+    private fun showEditor(editor: MapEditor) {
+        current?.removeFromParent()
+        current = GameScreen(this, editor.game, editor).addTo(stage)
+    }
+
+    fun saveEditor(editor: MapEditor) {
+        storage[KEY_EDITOR] = editor.save()
+    }
+
+    /** A match on the edited map with the menu's players, AI level and fog. False when the map isn't ready. */
+    fun playEditedMap(editor: MapEditor): Boolean {
+        val match = editor.toMatch(configFrom(settings)) ?: return false
+        clearSave()
+        current?.removeFromParent()
+        current = GameScreen(this, match).addTo(stage)
+        return true
     }
 }
+
+const val KEY_EDITOR = "antiyoy.editor"
 
 const val KEY_SETTINGS = "antiyoy.settings"
 const val KEY_SAVE = "antiyoy.save"

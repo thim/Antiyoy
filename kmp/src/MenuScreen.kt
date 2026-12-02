@@ -34,7 +34,7 @@ class MenuScreen(private val app: App) : Container() {
 
         val bw = minOf(w * 0.8, 520 * ui)
         val top = h * 0.05 + hexSize * 3.4
-        val options = 8
+        val options = 9
         // the buttons shrink so that all options, the play button and the hints fit on a phone
         val bh = minOf(78 * ui, h * 0.062, (h * 0.9 - top) / (options * 1.2 + 1.9))
         val ts = bh / 78 * 32
@@ -66,6 +66,14 @@ class MenuScreen(private val app: App) : Container() {
             s = s.copy(sound = !s.sound)
             app.assets.soundEnabled = s.sound
         }
+        uiButton(bw, bh, font, Str.EDITOR, textSize = ts, bg = RGBA(0x5a, 0x4c, 0x8c, 0xF0)).apply {
+            xy((w - bw) / 2, y)
+            onTap {
+                app.settings = s
+                app.openEditor()
+            }
+        }
+        y += bh * 1.2
 
         y += bh * 0.3
         val green = RGBA(0x3c, 0x9a, 0x4a, 0xF0)

@@ -46,6 +46,9 @@ class Snapshot private constructor(
         game.restoreInternals(turn, turnsMade)
     }
 
+    internal fun landCells(): List<Pair<Int, Int>> = hexStates.map { it.i to it.j }
+    internal fun bridgeCells(): Set<Pair<Int, Int>> = hexStates.filter { it.bridge }.map { it.i to it.j }.toSet()
+
     /** True when this snapshot describes exactly the active hexes of [game]'s map. */
     internal fun coversExactly(game: Game): Boolean {
         val active = game.field.activeHexes.filter { !it.bridge }.map { it.index1 to it.index2 }.toSet()

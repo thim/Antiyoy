@@ -1,4 +1,5 @@
 import antiyoy.core.*
+import korlibs.image.bitmap.*
 import korlibs.image.color.*
 import korlibs.image.text.*
 import korlibs.korge.view.*
@@ -8,7 +9,8 @@ import kotlin.math.PI
 import kotlin.math.atan2
 
 /** Match screen: renders the field with the original sprites and turns input into PlayerController calls. */
-class GameScreen(private val app: App, private val game: Game) : Container(), GestureTarget {
+/** A running match; with an [editor], the map editor (same drawing, editing tools instead of the game's controls). */
+class GameScreen(private val app: App, private val game: Game, private val editor: MapEditor? = null) : Container(), GestureTarget {
     private val assets = app.assets
     private val font = assets.font
     private val controller = PlayerController(game)
@@ -62,6 +64,13 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
 
     private val hexImages = HashMap<Hex, Image>()
     private val shallowImages = HashMap<Hex, Image>()
+
+    /** Editor: a faint outline over every sea hex that can become land. */
+    private val gridImages = HashMap<Hex, Image>()
+
+    /** Editor: every hex inside the map's area. */
+    private val editableHexes: List<Hex> =
+        if (editor == null) emptyList() else game.field.cells.flatMap { it.asIterable() }.filter { game.isEditable(it) }
     private val unitViews = HashMap<GameUnit, UnitView>()
 
     private var drawnGameVersion = -1
@@ -136,7 +145,7 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
         onStageResized { w, h -> layout(w.toDouble(), h.toDouble()) }
         PointerInput.gestureTarget = this
         addUpdater { dt -> update(dt.seconds) }
-        startTurnIfNeeded()
+        if (editor == null) startTurnIfNeeded()
     }
 
     // ================================================================ field drawing
@@ -146,7 +155,14 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
     private fun buildStaticField() {
         // hexes are created once, back to front so each side band is covered by the tile below; only textures change afterwards
         val f = game.field
-        val shallows = (0 until f.fWidth).flatMap { i -> (0 until f.fHeight).map { j -> f[i, j] } }.filter { it.shallow }
+        val shallows = ((0 until f.fWidth).flatMap { i -> (0 until f.fHeight).map { j -> f[i, j] } }.filter { it.shallow } + editableHexes).distinct()
+        // slightly smaller than a tile, so the sea shows a grid of where land can go
+        val gr = 0.9 * tileR
+        for (hex in editableHexes) gridImages[hex] = shallowLayer.image(assets.whiteHex) {
+            size(Size(2 * gr, 2 * HALF_SQRT3 * gr))
+            xy(hex.x - gr, toWorldY(hex.y) - HALF_SQRT3 * gr)
+            alpha = 0.1
+        }
         for (hex in shallows) shallowImages[hex] = shallowLayer.image(assets.whiteHex) {
             size(Size(2 * tileR, 2 * HALF_SQRT3 * tileR))
             xy(hex.x - tileR, toWorldY(hex.y) - HALF_SQRT3 * tileR)
@@ -159,7 +175,7 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
                 size(Size(2 * tileR, 2 * tileR * assets.hexAspect))
                 xy(hex.x - tileR, toWorldY(hex.y) - HALF_SQRT3 * tileR)
             }
-            if (!hex.active) continue // a shallow: its tile shows up once a bridge is built
+            if (!hex.active || editor != null) continue // a shallow: its tile shows up once a bridge is built
             snowLayer.image(assets.whiteHex) {
                 size(Size(2 * tileR, 2 * tileR * assets.hexAspect))
                 xy(hex.x - tileR, toWorldY(hex.y) - HALF_SQRT3 * tileR)
@@ -180,7 +196,8 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
             img.bitmap = assets.hexFor(hex.fraction)
             img.visible = hex.active
         }
-        for ((hex, img) in shallowImages) img.visible = !hex.active
+        for ((hex, img) in shallowImages) img.visible = !hex.active && hex.shallow
+        for ((hex, img) in gridImages) img.visible = !hex.active && !hex.shallow
         snowLayer.visible = game.isWinter
         refreshBorders()
         refreshObjects()
@@ -446,6 +463,10 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
     private fun buildHud() {
         hud.removeChildren()
         buildButtons.clear()
+        if (editor != null) {
+            buildEditorHud(editor)
+            return
+        }
         val w = screenW
         val h = screenH
         hud.solidRect(w, topBarH, RGBA(0, 0, 0, 0x90))
@@ -659,6 +680,10 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
     private var boatNote: String? = null
 
     private fun refreshHud() {
+        if (editor != null) {
+            refreshEditorHud(editor)
+            return
+        }
         if (!::endTurnButton.isInitialized) return
         turnChip.bitmap = assets.hexFor(game.turn)
         snowIcon.visible = game.isWinter
@@ -687,6 +712,220 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
         endTurnButton.enabled = active
     }
 
+    // ================================================================ map editor
+
+    private var editorGroup = 0
+    private var editorNote: String? = null
+    private val editorButtons = ArrayList<Pair<UiButton, () -> Boolean>>()
+    private var editorUndo: UiButton? = null
+
+    /** One editor tool button: icon, what tapping it selects, and whether it is the one selected. */
+    private class EditorToolButton(val icon: BmpSlice, val select: () -> Unit, val selected: () -> Boolean)
+
+    private fun editorTools(ed: MapEditor): List<EditorToolButton> {
+        val arch = game.config.archipelago
+        val extended = game.config.newPieces
+        fun tool(icon: BmpSlice, t: EditorTool) = EditorToolButton(icon, { ed.tool = t }, { ed.tool == t })
+        return when (editorGroup) {
+            0 -> buildList {
+                add(tool(assets.hexFor(Rules.NEUTRAL_FRACTION), EditorTool.LAND))
+                add(tool(assets.water, EditorTool.WATER))
+                if (arch) add(tool(assets.shallowIcon, EditorTool.SHALLOW))
+                for (f in 0 until game.fractionsQuantity) add(EditorToolButton(assets.hexFor(f), {
+                    ed.tool = EditorTool.COLOR
+                    ed.color = f
+                }, { ed.tool == EditorTool.COLOR && ed.color == f }))
+                add(tool(assets.eraser, EditorTool.ERASE))
+            }
+            1 -> buildList {
+                add(tool(assets.pine, EditorTool.TREE))
+                add(tool(assets.castleFor(ed.color), EditorTool.TOWN))
+                add(tool(assets.tower, EditorTool.TOWER))
+                add(tool(assets.strongTowerFor(ed.color), EditorTool.STRONG_TOWER))
+                add(tool(assets.farms[0], EditorTool.FARM))
+                if (extended) add(tool(assets.wall, EditorTool.WALL))
+                add(tool(assets.grave, EditorTool.GRAVE))
+                if (arch) add(tool(assets.port, EditorTool.PORT))
+            }
+            2 -> listOf(
+                BuildAction.UNIT_1, BuildAction.UNIT_2, BuildAction.UNIT_3, BuildAction.UNIT_4,
+                BuildAction.SCOUT, BuildAction.MERCENARY, BuildAction.ARCHER, BuildAction.MONK, BuildAction.CATAPULT, BuildAction.SHIELD, BuildAction.BOAT,
+            ).filter { (extended || !it.isNewPiece) && (arch || it != BuildAction.BOAT) }.map { a ->
+                EditorToolButton(iconFor(a), {
+                    ed.tool = EditorTool.UNIT
+                    ed.unitKind = a.unitKind!!
+                    ed.unitStrength = a.unitStrength
+                }, { ed.tool == EditorTool.UNIT && ed.unitKind == a.unitKind && ed.unitStrength == a.unitStrength })
+            }
+            else -> listOf(
+                tool(assets.chest, EditorTool.TREASURE), tool(assets.lighthouse, EditorTool.LIGHTHOUSE),
+                tool(assets.ruin, EditorTool.RUIN), tool(assets.fish, EditorTool.FISHING),
+            )
+        }
+    }
+
+    private fun buildEditorHud(ed: MapEditor) {
+        editorButtons.clear()
+        val w = screenW
+        val h = screenH
+        hud.solidRect(w, topBarH, RGBA(0, 0, 0, 0x90))
+        hud.text(Str.EDITOR_TITLE, 24 * ui, Colors.WHITE, font, TextAlignment.MIDDLE_LEFT) { xy(16 * ui, topBarH * 0.36) }
+        hud.text(Str.mapSummary(LevelSize.ALL.indexOf(game.config.levelSize), game.fractionsQuantity, game.config.archipelago), 15 * ui,
+            RGBA(255, 255, 255, 0xA8), font, TextAlignment.MIDDLE_LEFT) { xy(16 * ui, topBarH * 0.74) }
+        val menuW = 96 * ui
+        hud.uiButton(menuW, topBarH * 0.8, font, Str.MENU, textSize = 20 * ui).apply {
+            xy(w - menuW - 8 * ui, topBarH * 0.1)
+            onTap { showEditorMenu(ed) }
+        }
+        infoText = hud.text("", 18 * ui, RGBA(255, 255, 255, 0xD0), font, TextAlignment.MIDDLE_CENTER) {
+            xy(w / 2, topBarH + 20 * ui)
+        }
+        val zb = 56 * ui
+        hud.uiButton(zb, zb, font, "+", textSize = 34 * ui).apply {
+            xy(w - zb - 10 * ui, topBarH + 40 * ui)
+            onTap { zoomAt(1.25, screenW / 2, playCenterY()) }
+        }
+        hud.uiButton(zb, zb, font, "−", textSize = 34 * ui).apply {
+            xy(w - zb - 10 * ui, topBarH + 40 * ui + zb * 1.15)
+            onTap { zoomAt(0.8, screenW / 2, playCenterY()) }
+        }
+        editorUndo = hud.uiButton(zb, zb, font, "", assets.undo).apply {
+            xy(w - zb - 10 * ui, topBarH + 40 * ui + zb * 2.3)
+            onTap {
+                if (ed.undo()) app.saveEditor(ed)
+                editorNote = null
+                refreshEditorHud(ed)
+            }
+        }
+
+        // bottom: group tabs, then that group's tools (7 a row on phones)
+        val groups = Str.EDITOR_GROUPS.take(if (game.config.archipelago) 4 else 3)
+        if (editorGroup >= groups.size) editorGroup = 0
+        val tools = editorTools(ed)
+        val gap = 6 * ui
+        val perRow = if (cssWidth() < 700) 7 else 12
+        val rows = (tools.size + perRow - 1) / perRow
+        val tabH = 46 * ui
+        val rowH = 72 * ui
+        bottomBarH = tabH + rows * rowH + (rows + 2) * gap
+        val barY = h - bottomBarH
+        hud.solidRect(w, bottomBarH, RGBA(0, 0, 0, 0x90)) { y = barY }
+        val tabW = (w - gap * (groups.size + 1)) / groups.size
+        for ((i, name) in groups.withIndex()) {
+            hud.uiButton(tabW, tabH, font, name, textSize = 17 * ui).apply {
+                xy(gap + i * (tabW + gap), barY + gap)
+                highlighted = i == editorGroup
+                onTap {
+                    editorGroup = i
+                    buildHud()
+                    clampCamera()
+                }
+            }
+        }
+        val bw = (w - gap * (perRow + 1)) / perRow
+        for ((k, t) in tools.withIndex()) {
+            val row = k / perRow
+            val col = k % perRow
+            val b = hud.uiButton(bw, rowH, font, "", t.icon).apply {
+                xy(gap + col * (bw + gap), barY + 2 * gap + tabH + row * (rowH + gap))
+                onTap {
+                    t.select()
+                    editorNote = null
+                    refreshEditorHud(ed)
+                }
+            }
+            editorButtons.add(b to t.selected)
+        }
+        refreshEditorHud(ed)
+    }
+
+    private fun refreshEditorHud(ed: MapEditor) {
+        if (!::infoText.isInitialized) return
+        for ((b, selected) in editorButtons) b.highlighted = selected()
+        editorUndo?.enabled = ed.canUndo
+        infoText.text = editorNote ?: Str.editorHint(ed.tool)
+    }
+
+    private fun editorTap(ed: MapEditor, hex: Hex?) {
+        val changed = ed.apply(hex)
+        editorNote = when {
+            changed || hex == null -> null
+            !game.isEditable(hex) -> Str.ED_OUTSIDE
+            ed.tool == EditorTool.PORT || (ed.tool == EditorTool.UNIT && ed.unitKind == UnitKind.BOAT) ->
+                if (hex.active && !hex.isNeutral && !hex.isCoastal()) Str.ED_NEEDS_COAST else if (!hex.active || hex.isNeutral) Str.ED_NEEDS_KINGDOM else null
+            ed.tool in OWNER_TOOLS && (!hex.active || hex.isNeutral) -> Str.ED_NEEDS_KINGDOM
+            ed.tool in LAND_TOOLS && !hex.active -> Str.ED_NEEDS_LAND
+            else -> null
+        }
+        if (changed) {
+            assets.play("build")
+            app.saveEditor(ed)
+        }
+        refreshEditorHud(ed)
+    }
+
+    /** Editor menu: play the map, start over, leave. */
+    private fun showEditorMenu(ed: MapEditor, missing: List<Int> = emptyList()) {
+        overlay?.removeFromParent()
+        overlayRebuild = { showEditorMenu(ed, missing) }
+        val c = Container()
+        c.solidRect(screenW, screenH, RGBA(0, 0, 0, 0xA0))
+        val cw = minOf(screenW * 0.9, 560 * ui)
+        val bh = 64 * ui
+        val quiet = RGBA(255, 255, 255, 0x99)
+        val chip = 34 * ui
+        val ch = 60 * ui + 5 * bh * 1.2 + 70 * ui + (if (missing.isNotEmpty()) 40 * ui + chip + 16 * ui else 0.0)
+        val cx = (screenW - cw) / 2
+        val cy = ((screenH - ch) / 2).coerceAtLeast(topBarH)
+        c.roundRect(Size(cw, ch), RectCorners(24 * ui), fill = RGBA(0x24, 0x2a, 0x36, 0xF6)) { xy(cx, cy) }
+        var y = cy + 20 * ui
+        c.text(Str.EDITOR, 30 * ui, Colors.WHITE, font, TextAlignment.TOP_CENTER) { xy(screenW / 2, y) }
+        y += 50 * ui
+        val bw = cw - 48 * ui
+        fun close() {
+            c.removeFromParent()
+            overlay = null
+            overlayRebuild = null
+        }
+        fun button(text: String, bg: RGBA = RGBA(0x30, 0x30, 0x38, 0xE0), action: () -> Unit) {
+            c.uiButton(bw, bh, font, text, textSize = 22 * ui, bg = bg).apply {
+                xy(cx + 24 * ui, y)
+                onTap(priority = 11) { action() }
+            }
+            y += bh * 1.2
+        }
+        button(Str.ED_PLAY, RGBA(0x3c, 0x9a, 0x4a, 0xF0)) {
+            val problems = ed.problems()
+            if (problems.isEmpty()) {
+                close()
+                app.saveEditor(ed)
+                app.playEditedMap(ed)
+            } else {
+                val colors = problems.filterIsInstance<MapProblem.MissingColors>().flatMap { it.colors }
+                showEditorMenu(ed, colors)
+            }
+        }
+        if (missing.isNotEmpty()) {
+            c.text(Str.ED_MISSING, 17 * ui, RGBA(0xff, 0xb0, 0xa0), font, TextAlignment.TOP_CENTER) { xy(screenW / 2, y) }
+            y += 30 * ui
+            val total = missing.size * (chip + 8 * ui)
+            for ((i, f) in missing.withIndex()) c.image(assets.hexFor(f)) {
+                size(Size(chip, chip * assets.hexAspect))
+                xy(screenW / 2 - total / 2 + i * (chip + 8 * ui), y)
+            }
+            y += chip + 26 * ui
+        }
+        button(Str.ED_RANDOM) { close(); app.newEditorMap(random = true) }
+        button(Str.ED_BLANK) { close(); app.newEditorMap(random = false) }
+        button(Str.ED_EXIT) { close(); app.showMenu() }
+        button(Str.ED_BACK) { close() }
+        c.text(Str.ED_FROM_MENU, 15 * ui, quiet, font, TextAlignment.TOP_CENTER) { xy(screenW / 2, y + 4 * ui) }
+        c.text(Str.ED_PLAY_FROM_MENU, 15 * ui, quiet, font, TextAlignment.TOP_CENTER) { xy(screenW / 2, y + 28 * ui) }
+        PointerInput.register(TapArea(c, 10) { close() })
+        overlay = c
+        hud.addChild(c)
+    }
+
     // ================================================================ camera
 
     private var userMovedCamera = false
@@ -698,7 +937,7 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
     private fun playCenterY() = topBarH + (screenH - topBarH - bottomBarH) / 2
 
     private fun computeMapBounds() {
-        val hexes = game.field.activeHexes
+        val hexes = if (editor != null) editableHexes else game.field.activeHexes
         mapMinX = hexes.minOf { it.x }.toDouble() - hvs
         mapMaxX = hexes.maxOf { it.x }.toDouble() + hvs
         mapMinY = hexes.minOf { toWorldY(it.y) } - 1.2 * hvs
@@ -794,6 +1033,10 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
         if (sy < topBarH || sy > screenH - bottomBarH) return
         val (fx, fy) = screenToField(sx, sy)
         val hex = game.field.hexAtPoint(fx, fy)
+        if (editor != null) {
+            editorTap(editor, hex)
+            return
+        }
         val hadUnit = controller.selectedUnit
         controller.tap(hex)
         boatNote = hex?.unit?.takeIf { it.kind == UnitKind.BOAT && game.isPlayerTurn() && game.isCurrentTurn(it.fraction) }?.let { b ->
@@ -817,6 +1060,23 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
 
     private fun update(dt: Double) {
         timeSec += dt
+        if (editor == null) runMatch(dt)
+        if (drawnGameVersion != game.version) {
+            drawnGameVersion = game.version
+            refreshField()
+            refreshOverlay()
+            refreshHud()
+        }
+        if (drawnSelectionVersion != controller.version) {
+            drawnSelectionVersion = controller.version
+            refreshOverlay()
+            refreshHud()
+        }
+        for (v in unitViews.values) v.update()
+    }
+
+    /** AI turns, eliminations, the end screen and autosave: everything that moves a match on. */
+    private fun runMatch(dt: Double) {
         if (!game.isGameOver && overlay == null) {
             if (!game.isPlayerTurn()) {
                 aiTimer += dt
@@ -840,18 +1100,6 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
             drawnTurn = game.turn
             if (game.isPlayerTurn()) controller.onTurnStarted()
         }
-        if (drawnGameVersion != game.version) {
-            drawnGameVersion = game.version
-            refreshField()
-            refreshOverlay()
-            refreshHud()
-        }
-        if (drawnSelectionVersion != controller.version) {
-            drawnSelectionVersion = controller.version
-            refreshOverlay()
-            refreshHud()
-        }
-        for (v in unitViews.values) v.update()
     }
 
     private var savedVersion = -1
@@ -1077,6 +1325,9 @@ class GameScreen(private val app: App, private val game: Game) : Container(), Ge
 
         /** Fraction of the sprite box above a hex centre (sprites stand at 80% of their 100x100 viewBox). */
         const val SPRITE_FOOT = 0.8
+
+        private val OWNER_TOOLS = setOf(EditorTool.TOWN, EditorTool.TOWER, EditorTool.STRONG_TOWER, EditorTool.FARM, EditorTool.WALL, EditorTool.UNIT)
+        private val LAND_TOOLS = setOf(EditorTool.TREE, EditorTool.GRAVE, EditorTool.TREASURE, EditorTool.LIGHTHOUSE, EditorTool.RUIN, EditorTool.FISHING, EditorTool.ERASE)
 
         /** Attack badge diameter, in hex sizes. */
         const val ATTACK_BADGE = 0.9

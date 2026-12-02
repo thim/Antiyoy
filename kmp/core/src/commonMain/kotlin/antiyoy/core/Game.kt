@@ -22,6 +22,8 @@ data class GameConfig(
     val fogOfWar: Boolean = false,
     /** Archipelago map: one island per kingdom, neutral special islands, sea crossed by bridges and boats. */
     val archipelago: Boolean = false,
+    /** The map was drawn in the editor: saves keep which hexes are land instead of regenerating them from the seed. */
+    val customMap: Boolean = false,
 ) {
     init {
         require(fractionsQuantity in 2..Rules.MAX_PLAYABLE_FRACTIONS) { "fractionsQuantity must be 2..${Rules.MAX_PLAYABLE_FRACTIONS}" }
@@ -140,6 +142,75 @@ class Game(val config: GameConfig) {
             if (p.fraction == 0) continue // first player is not getting income at first turn
             p.money -= p.income - p.taxes
         }
+    }
+
+    // ---------------------------------------------------------------- custom maps (editor)
+
+    /** Where the editor may draw: the area the generator also keeps its land in. */
+    fun isEditable(hex: Hex): Boolean {
+        val w = VirtualScreen.WIDTH
+        val h = VirtualScreen.HEIGHT
+        return hex.x > 0.1f * w && hex.x < boundWidth - 0.1f * w && hex.y > 0.15f * h && hex.y < boundHeight - 0.1f * h
+    }
+
+    /** Replaces the map with [land] (bridges among them), [shallows] and [fishing]; everything else is open sea. */
+    internal fun applyLayout(land: Collection<Pair<Int, Int>>, bridges: Set<Pair<Int, Int>>, shallows: Set<Pair<Int, Int>>, fishing: Set<Pair<Int, Int>>) {
+        units.clear()
+        provinces.clear()
+        field.activeHexes.clear()
+        val landSet = land.toHashSet()
+        for (row in field.cells) for (hex in row) {
+            val key = hex.index1 to hex.index2
+            hex.active = key in landSet
+            hex.bridge = key in bridges
+            hex.shallow = key in shallows || hex.bridge
+            hex.fishing = key in fishing
+            hex.unit = null
+            hex.objectInside = Obj.NONE
+            hex.landmark = Landmark.NONE
+            hex.fraction = Rules.NEUTRAL_FRACTION
+            hex.previousFraction = Rules.NEUTRAL_FRACTION
+            hex.canContainObjects = isPointInsideLevelBoundsHorizontally(hex.x)
+            if (hex.active) field.activeHexes.add(hex)
+        }
+    }
+
+    /** An empty sea of the config's size, for the editor's "blank map". */
+    internal fun clearMap() = applyLayout(emptyList(), emptySet(), emptySet(), emptySet())
+
+    /** Province list for the editor: every connected group of 2+ hexes of one color; capitals are not forced. */
+    internal fun detectProvincesKeepingCapitals() {
+        val money = provinces.associate { p -> p.hexList.first() to p.money }
+        provinces.clear()
+        unFlag(field.activeHexes)
+        for (hex in field.activeHexes) {
+            if (hex.isNeutral || hex.flag) continue
+            val group = propagate(hex)
+            if (group.size >= 2) addProvince(Province(this, group).also { p -> p.money = group.firstNotNullOfOrNull { money[it] } ?: Rules.DEFAULT_PROVINCE_MONEY })
+        }
+        notifyChanged()
+    }
+
+    /**
+     * Turns an edited map into a match start: one castle per province (placed when missing, extras removed), lone hexes
+     * and buildings outside kingdoms go neutral, units of the first player are ready.
+     */
+    internal fun prepareCustomStart() {
+        detectProvincesKeepingCapitals()
+        for (p in provinces) {
+            val towns = p.hexList.filter { it.objectInside == Obj.TOWN }
+            for (t in towns.drop(1)) t.objectInside = Obj.NONE
+        }
+        for (p in provinces) if (!p.hasCapital()) p.placeCapitalInRandomPlace(predictableRandom)
+        for (p in provinces) p.money = Rules.DEFAULT_PROVINCE_MONEY
+        detectNeutralLands()
+        for (hex in field.activeHexes) {
+            if (!hex.isNeutral) continue
+            hex.unit?.let { units.remove(it); hex.unit = null }
+            if (hex.containsBuilding()) hex.objectInside = Obj.NONE
+        }
+        for (u in units) u.isReadyToMove = false
+        onEndCreation()
     }
 
     internal fun detectProvinces() {

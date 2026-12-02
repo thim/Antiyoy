@@ -73,6 +73,38 @@ object Str {
     const val TAP_TO_CLOSE = "Toque para fechar"
     const val HOLD_FOR_HELP = "Segure um botão para ver o que a peça faz"
     const val TREASURE = "Tesouro"
+
+    // map editor
+    const val EDITOR = "Editor de mapas"
+    const val EDITOR_TITLE = "Editor"
+    val EDITOR_GROUPS = listOf("Terreno", "Construções", "Unidades", "Especiais")
+    const val ED_PLAY = "Jogar este mapa"
+    const val ED_RANDOM = "Novo mapa aleatório"
+    const val ED_BLANK = "Mapa vazio"
+    const val ED_EXIT = "Sair do editor"
+    const val ED_BACK = "Voltar"
+    const val ED_FROM_MENU = "Tamanho, cores, terreno e novidades vêm do menu."
+    const val ED_PLAY_FROM_MENU = "Humanos, IA e névoa também vêm do menu."
+    const val ED_MISSING = "Falta um reino (2+ casas) destas cores:"
+    const val ED_NEEDS_KINGDOM = "Só numa casa de um reino (pinte a cor antes)"
+    const val ED_NEEDS_COAST = "Só numa casa da costa de um reino"
+    const val ED_NEEDS_LAND = "Só numa casa de terra"
+    const val ED_OUTSIDE = "Fora da área do mapa"
+
+    fun editorHint(tool: antiyoy.core.EditorTool) = when (tool) {
+        antiyoy.core.EditorTool.LAND -> "Terra: toque no mar para criar terra neutra"
+        antiyoy.core.EditorTool.WATER -> "Mar: toque numa casa para apagá-la"
+        antiyoy.core.EditorTool.SHALLOW -> "Raso: água clara onde se constrói ponte"
+        antiyoy.core.EditorTool.COLOR -> "Cor: toque para dar a casa a este reino"
+        antiyoy.core.EditorTool.ERASE -> "Borracha: tira peça, construção ou especial"
+        antiyoy.core.EditorTool.FISHING -> "Pesca: marca ou desmarca a casa"
+        antiyoy.core.EditorTool.TREE, antiyoy.core.EditorTool.GRAVE,
+        antiyoy.core.EditorTool.TREASURE, antiyoy.core.EditorTool.LIGHTHOUSE, antiyoy.core.EditorTool.RUIN -> "Toque numa casa de terra"
+        else -> "Toque numa casa de um reino"
+    }
+
+    fun mapSummary(sizeIndex: Int, colors: Int, archipelago: Boolean) =
+        "${SIZE_NAMES[sizeIndex]} · $colors cores · ${if (archipelago) "arquipélago" else "continente"}"
     const val NEW_PIECE = "Peça nova (não existe no jogo original)"
 
     /** Name and rule summary shown when a build button is held. */

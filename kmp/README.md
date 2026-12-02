@@ -78,6 +78,16 @@ Os diretórios de distribuição são estáticos: sirva com qualquer servidor HT
     o dono) e **pesca** (com um porto no reino, +1 por casa de costa da ilha).
   A IA, em todos os níveis, constrói pontes, porto e barco quando a ilha acaba, embarca soldados parados e escolhe o
   desembarque (tesouro, castelo inimigo, ilha nova).
+- **Editor de mapas** (botão roxo no menu; peça nova, inspirada no editor do original). Abre um mapa aleatório com
+  o tamanho, as cores e o terreno do menu, ou o último mapa editado (fica salvo no navegador). Um toque aplica a
+  ferramenta na casa:
+  - **Terreno:** terra neutra, mar, raso (arquipélago), uma cor por reino e borracha.
+  - **Construções:** árvore, castelo (um por reino), torre, torre forte, fazenda, muro, túmulo e porto.
+  - **Unidades:** todas as do jogo, inclusive o barco no arquipélago.
+  - **Especiais** (arquipélago): tesouro, farol, ruína e pesca.
+  Tem desfazer. "Jogar este mapa" exige um reino de 2+ casas por cor; ao começar, cada reino ganha castelo (se não
+  tiver) e 10 de ouro, e casas soltas viram neutras. Humanos, IA e névoa vêm do menu. O núcleo fica em `MapEditor`;
+  mapas desenhados são salvos com `GameConfig.customMap`, que guarda as casas de terra em vez de regenerar pela semente.
 - **Resumo dos reinos:** o botão de gráfico na coluna lateral abre uma tabela com cada reino, do maior para o menor:
   ataque (força somada das unidades que conquistam e a mais forte), defesa média das casas e fortificações,
   dinheiro, renda, manutenção e saldo por turno (`core/.../Stats.kt`).
@@ -136,7 +146,7 @@ Os desenhos das outras peças propostas estão em `art/sprites_extra.py`.
 
 ## Ainda não portado
 
-Regras Slay, diplomacia, editor de mapas, campanha, fases de usuário, replays,
+Regras Slay, diplomacia, campanha, fases de usuário, replays,
 tutorial, vários saves (hoje só a partida em andamento é salva), idiomas (a interface está em pt-BR), nomes de cidades.
 Android e iOS: basta habilitar `targetAndroid()`/`targetIos()` em `build.gradle.kts`
 numa máquina com os SDKs.
