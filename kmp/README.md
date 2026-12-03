@@ -76,6 +76,8 @@ Os diretórios de distribuição são estáticos: sirva com qualquer servidor HT
     No inverno o mar congela e os barcos ficam no porto.
   - Ilhas neutras com **tesouro** (+20 uma vez para quem tomar), **farol** (enxerga 6 casas), **ruína** (defesa 1 para
     o dono) e **pesca** (com um porto no reino, +1 por casa de costa da ilha).
+  Como quase tudo é costa, as palmeiras se espalham com 10% de chance por rodada (30% no continente), e uma ilha com
+  mais de um terço de mata para de ganhar árvores novas (túmulos ainda viram árvore).
   A IA, em todos os níveis, constrói pontes, porto e barco quando a ilha acaba, embarca soldados parados e escolhe o
   desembarque (tesouro, castelo inimigo, ilha nova).
 - **Editor de mapas** (botão roxo no menu; peça nova, inspirada no editor do original). Abre um mapa aleatório com

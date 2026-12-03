@@ -295,4 +295,22 @@ class ArchipelagoTest {
         assertTrue(bridges > 0, "the AI never bridged a shallow")
         assertTrue(landings > 0, "the AI never sailed")
     }
+
+    @Test
+    fun islandsStopGrowingForests() {
+        for (seed in 1L..4L) {
+            val game = Game.create(GameConfig(fractionsQuantity = 2, playersNumber = 2, levelSize = LevelSize.MEDIUM, seed = seed, archipelago = true))
+            // nobody plays: only nature moves
+            repeat(2 * 80) { game.endTurn() }
+            val seen = HashSet<Hex>()
+            for (start in game.field.activeHexes) {
+                if (!seen.add(start)) continue
+                val island = arrayListOf(start); var i = 0
+                while (i < island.size) { val h = island[i++]; for (d in 0 until 6) { val n = h.adjacent(d); if (n.active && seen.add(n)) island.add(n) } }
+                if (island.size < 6) continue
+                val share = island.count { it.containsTree() }.toDouble() / island.size
+                assertTrue(share <= 0.5, "island of ${island.size} hexes is ${(share * 100).toInt()}% forest (seed $seed)")
+            }
+        }
+    }
 }

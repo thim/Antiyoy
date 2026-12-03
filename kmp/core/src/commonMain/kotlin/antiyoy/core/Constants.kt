@@ -106,6 +106,13 @@ object Rules {
     const val SEASON_LENGTH = 8
     const val WINTER_LENGTH = 2
 
+    /** Chance per round that a free coastal hex next to a palm grows one; lower on islands, where nearly all is coast. */
+    const val PALM_CHANCE = 0.3
+    const val ARCHIPELAGO_PALM_CHANCE = 0.1
+
+    /** Archipelago: an island whose land is more than this share forest stops growing new trees (graves still turn). */
+    const val ISLAND_TREE_CAP = 1.0 / 3
+
     /** In winter a farm yields half of [FARM_INCOME] on top of the hex's 1. */
     const val WINTER_FARM_INCOME = FARM_INCOME / 2
 

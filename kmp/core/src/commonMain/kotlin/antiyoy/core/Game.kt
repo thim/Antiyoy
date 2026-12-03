@@ -343,7 +343,8 @@ class Game(val config: GameConfig) {
         hex.isFree() && hex.howManyTreesNearby() >= 2 && hex.hasPineReadyToExpandNearby() && random.nextDouble() < 0.2
 
     private fun canSpawnPalmOnHex(hex: Hex) =
-        hex.isFree() && hex.isNearWater() && hex.hasPalmReadyToExpandNearby() && random.nextDouble() < 0.3
+        hex.isFree() && hex.isNearWater() && hex.hasPalmReadyToExpandNearby() &&
+            random.nextDouble() < if (config.archipelago) Rules.ARCHIPELAGO_PALM_CHANCE else Rules.PALM_CHANCE
 
     private fun rewardForTree(hex: Hex) {
         if (!hex.containsTree()) return
@@ -960,9 +961,31 @@ class Game(val config: GameConfig) {
         }
     }
 
+    /** Archipelago: hexes of islands already over [Rules.ISLAND_TREE_CAP] forest, where trees stop spreading. */
+    private fun overgrownIslands(): Set<Hex> {
+        if (!config.archipelago) return emptySet()
+        val out = HashSet<Hex>()
+        val seen = HashSet<Hex>()
+        for (start in field.activeHexes) {
+            if (!seen.add(start)) continue
+            val island = arrayListOf(start)
+            var i = 0
+            while (i < island.size) {
+                val h = island[i++]
+                for (d in 0 until 6) {
+                    val n = h.adjacent(d)
+                    if (n.active && seen.add(n)) island.add(n)
+                }
+            }
+            if (island.count { it.containsTree() } > Rules.ISLAND_TREE_CAP * island.size) out.addAll(island)
+        }
+        return out
+    }
+
     private fun expandTrees() {
-        val newPalms = field.activeHexes.filter { canSpawnPalmOnHex(it) }
-        val newPines = field.activeHexes.filter { canSpawnPineOnHex(it) }
+        val overgrown = overgrownIslands()
+        val newPalms = field.activeHexes.filter { it !in overgrown && canSpawnPalmOnHex(it) }
+        val newPines = field.activeHexes.filter { it !in overgrown && canSpawnPineOnHex(it) }
         for (i in newPalms.indices.reversed()) {
             val h = newPalms[i]
             if (h.canContainObjects) addSolidObject(h, Obj.PALM)
