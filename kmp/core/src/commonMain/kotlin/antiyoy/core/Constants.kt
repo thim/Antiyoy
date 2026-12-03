@@ -57,7 +57,7 @@ object Rules {
     const val TAX_TOWER = 1
     const val TAX_STRONG_TOWER = 6
     val TAX_UNIT = intArrayOf(0, 2, 6, 18, 36)
-    const val TAX_ARCHER = 3
+    const val TAX_ARCHER = 1
     const val TAX_SCOUT = 2
     const val TAX_MERCENARY = 0
     const val TAX_MONK = 2
@@ -81,6 +81,9 @@ object Rules {
     const val CATAPULT_MOVE_LIMIT = 2
     const val CATAPULT_MIN_RANGE = 2
     const val CATAPULT_MAX_RANGE = 4
+
+    /** Turns a catapult waits after a shot: it fires every other turn. */
+    const val CATAPULT_RELOAD = 2
 
     /** Shield bearer: strength 1, never attacks; its hex and its neighbours of its color are safe from catapults. */
     const val SHIELD_STRENGTH = 1

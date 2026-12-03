@@ -329,8 +329,8 @@ class GameScreen(private val app: App, private val game: Game, private val edito
             size(Size(ATTACK_BADGE * game.field.hexSize, ATTACK_BADGE * game.field.hexSize))
         } else null
 
-        /** Turns a mercenary still stays, upper right of the sprite. */
-        val timer: Image? = if (unit.kind == UnitKind.MERCENARY) unitLayer.image(assets.timers[unit.turnsLeft.coerceIn(1, 3)]) {
+        /** Turns a mercenary still stays (or a catapult still reloads), upper right of the sprite. */
+        val timer: Image? = if (unit.kind == UnitKind.MERCENARY || unit.kind == UnitKind.CATAPULT) unitLayer.image(assets.timers[unit.turnsLeft.coerceIn(1, 3)]) {
             size(Size(TIMER_BADGE * game.field.hexSize, TIMER_BADGE * game.field.hexSize))
         } else null
         var turnsLeft = unit.turnsLeft
@@ -432,7 +432,7 @@ class GameScreen(private val app: App, private val game: Game, private val edito
             val show = seen(v.unit.currentHex)
             v.image.visible = show
             v.badge?.visible = show && (v.unit.kind != UnitKind.BOAT || v.unit.hasCargo)
-            v.timer?.visible = show
+            v.timer?.visible = show && (v.unit.kind != UnitKind.CATAPULT || v.unit.turnsLeft > 0)
         }
     }
 

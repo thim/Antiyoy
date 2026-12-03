@@ -366,8 +366,16 @@ class Game(val config: GameConfig) {
         MoveZoneDetection.detect(this, startHex, strength, moveLimit, canAttack)
 
     /** Where [unit] can go this turn (archers stay inside their own territory). */
-    fun detectMoveZone(unit: GameUnit, moveLimit: Int = unit.kind.moveLimit): ArrayList<Hex> =
-        detectMoveZone(unit.currentHex, unit.strength, moveLimit, unit.canConquer)
+    fun detectMoveZone(unit: GameUnit, moveLimit: Int = unit.kind.moveLimit): ArrayList<Hex> {
+        val zone = detectMoveZone(unit.currentHex, unit.strength, moveLimit, unit.canConquer)
+        if (unit.kind == UnitKind.SCOUT) dropKingdomHexes(zone, unit.fraction)
+        return zone
+    }
+
+    /** Scouts take only neutral land: other kingdoms' hexes leave the zone. */
+    internal fun dropKingdomHexes(zone: ArrayList<Hex>, fraction: Int) {
+        zone.removeAll { h -> (!h.isNeutral && h.fraction != fraction).also { if (it) h.inMoveZone = false } }
+    }
 
     fun hexCountByFraction(): IntArray {
         val counts = IntArray(fractionsQuantity)
@@ -551,6 +559,7 @@ class Game(val config: GameConfig) {
         if (province.money < price) return false
         val attack = !hex.sameFraction(province)
         if (attack && !kind.canConquer) return false
+        if (attack && kind == UnitKind.SCOUT && !hex.isNeutral) return false
         val existing = hex.unit
         if (!attack && existing != null) {
             if (kind != UnitKind.SOLDIER || !existing.canMerge || !canMergeUnits(s, existing.strength)) return false
@@ -871,11 +880,13 @@ class Game(val config: GameConfig) {
     /** Enemy hexes [catapult] can hit right now: 2..4 away, holding a unit or a tower, strong tower or wall. */
     fun catapultTargets(catapult: GameUnit): List<Hex> {
         if (catapult.kind != UnitKind.CATAPULT || !catapult.isReadyToMove || !isCurrentTurn(catapult.fraction)) return emptyList()
+        if (catapult.turnsLeft > 0) return emptyList()
         return field.activeHexes.filter { canCatapultHit(catapult, it) }
     }
 
     fun canCatapultHit(catapult: GameUnit, target: Hex): Boolean {
         if (catapult.kind != UnitKind.CATAPULT || !catapult.isReadyToMove || !isCurrentTurn(catapult.fraction)) return false
+        if (catapult.turnsLeft > 0) return false // still reloading
         return wouldCatapultHit(catapult.currentHex, catapult.fraction, target)
     }
 
@@ -898,6 +909,7 @@ class Game(val config: GameConfig) {
         cleanOutHex(target)
         if (hadUnit) addSolidObject(target, Obj.GRAVE)
         catapult.isReadyToMove = false
+        catapult.turnsLeft = Rules.CATAPULT_RELOAD
         listener?.onCatapultShot(catapult.currentHex, target)
         notifyChanged()
         return true
@@ -983,6 +995,7 @@ class Game(val config: GameConfig) {
             }
         } else {
             if (!unit.canConquer) return
+            if (unit.kind == UnitKind.SCOUT && !target.isNeutral) return
             if (!canUnitAttackHex(unit.strength, target) || unitProvince == null) return
             plunderIfCapital(target, unitProvince)
             setHexFraction(target, turn) // must be called before object in hex destroyed
@@ -1051,6 +1064,8 @@ class Game(val config: GameConfig) {
 
     /** Mercenaries count down at their owner's turn start and leave (without a grave) when time is up. */
     private fun dismissMercenaries() {
+        // catapults reload at their owner's turn start too
+        for (u in units) if (u.kind == UnitKind.CATAPULT && u.turnsLeft > 0 && isCurrentTurn(u.fraction)) u.turnsLeft--
         for (u in units.toList()) {
             if (u.kind != UnitKind.MERCENARY || !isCurrentTurn(u.fraction)) continue
             u.turnsLeft--

@@ -143,7 +143,9 @@ class PlayerController(val game: Game) {
         selectedUnit = null
         buildAction = action
         when {
-            action.canConquer -> showMoveZone(game.detectMoveZone(province.hexList[0], action.unitStrength))
+            action.canConquer -> showMoveZone(game.detectMoveZone(province.hexList[0], action.unitStrength).also {
+                if (action.unitKind == UnitKind.SCOUT) game.dropKingdomHexes(it, province.fraction)
+            })
             action == BuildAction.FARM -> showMoveZone(MoveZoneDetection.detectForFarm(game, province))
             action == BuildAction.BRIDGE -> showSpots(game.bridgeSpots(province))
             action == BuildAction.PORT -> showSpots(province.hexList.filter { it.isCoastal() && it.isFree() })

@@ -11,7 +11,7 @@ enum class UnitKind(val canConquer: Boolean, val canMerge: Boolean, val moveLimi
     /** Strength 1, never conquers, adds defense around it. */
     ARCHER(canConquer = false, canMerge = false, moveLimit = Rules.UNIT_MOVE_LIMIT),
 
-    /** Strength 1, walks up to 7 hexes. */
+    /** Strength 1, walks up to 7 hexes; takes only neutral land (never a kingdom's). */
     SCOUT(canConquer = true, canMerge = false, moveLimit = Rules.SCOUT_MOVE_LIMIT),
 
     /** Strength 3, no upkeep, leaves after [Rules.MERCENARY_TURNS] turns. */
@@ -21,7 +21,7 @@ enum class UnitKind(val canConquer: Boolean, val canMerge: Boolean, val moveLimi
     MONK(canConquer = false, canMerge = false, moveLimit = Rules.UNIT_MOVE_LIMIT),
 
     /**
-     * Strength 0, never conquers, walks 2. Once per turn (instead of moving) it destroys an enemy unit, tower,
+     * Strength 0, never conquers, walks 2. Every other turn (a shot, then a turn reloading) it destroys an enemy unit, tower,
      * strong tower or wall 2 to 4 hexes away. It can't hit its neighbours, so anything next to it attacks it freely.
      */
     CATAPULT(canConquer = false, canMerge = false, moveLimit = Rules.CATAPULT_MOVE_LIMIT),
@@ -58,7 +58,7 @@ class GameUnit internal constructor(currentHex: Hex, var strength: Int, val kind
         internal set
     val hasCargo get() = cargoKind != null
 
-    /** Turns a mercenary still stays, counting the current one; -1 for every other unit. */
+    /** Turns a mercenary still stays, counting the current one; turns a catapult still reloads; -1 for every other unit. */
     var turnsLeft = -1
         internal set
 
