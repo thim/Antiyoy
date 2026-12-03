@@ -714,7 +714,7 @@ class GameScreen(private val app: App, private val game: Game, private val edito
         if (p != null && game.provinces.contains(p)) {
             val profit = p.profit
             moneyText.text = "${p.money}  (${if (profit >= 0) "+" else ""}$profit)"
-            infoText.text = boatNote ?: ""
+            infoText.text = boatNote ?: (if (game.empire == p.fraction) Str.EMPIRE_NOTE else "")
         } else {
             moneyText.text = "—"
             infoText.text = when {

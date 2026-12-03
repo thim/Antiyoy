@@ -94,6 +94,10 @@ Os diretórios de distribuição são estáticos: sirva com qualquer servidor HT
   Tem desfazer. "Jogar este mapa" exige um reino de 2+ casas por cor; ao começar, cada reino ganha castelo (se não
   tiver) e 10 de ouro, e casas soltas viram neutras. Humanos, IA e névoa vêm do menu. O núcleo fica em `MapEditor`;
   mapas desenhados são salvos com `GameConfig.customMap`, que guarda as casas de terra em vez de regenerar pela semente.
+- **Império** (regra nova, com "Novidades"): um reino com mais de 40% da terra vira império. As casas além dos 40%
+  rendem metade (a perda se divide entre as províncias dele, e a linha de dicas avisa), e as IAs rivais passam a
+  preferir atacá-lo. Medido em 24 partidas entre IAs: o líder leva 63 rodadas, em vez de 47, para fechar o jogo depois
+  de chegar a 40%; as partidas passam de 79 para 95 rodadas.
 - **Resumo dos reinos:** o botão de gráfico na coluna lateral abre uma tabela com cada reino, do maior para o menor:
   ataque (força somada das unidades que conquistam e a mais forte), defesa média das casas e fortificações,
   dinheiro, renda, manutenção e saldo por turno (`core/.../Stats.kt`).

@@ -330,7 +330,8 @@ abstract class ArtificialIntelligence(
         }
         if (targets.isEmpty()) return
         val best = targets.maxBy { h ->
-            (if (h.objectInside == Obj.TOWN) 2 * (game.getProvinceByHex(h)?.money ?: 0) else 0) + getAttackAllure(h, province.fraction)
+            (if (h.objectInside == Obj.TOWN) 2 * (game.getProvinceByHex(h)?.money ?: 0) else 0) + getAttackAllure(h, province.fraction) +
+                (game.empire.let { e -> if (e >= 0 && e != province.fraction && h.fraction == e) Rules.COALITION_ALLURE else 0 })
         }
         game.buildUnit(province, best, Rules.MERCENARY_STRENGTH, UnitKind.MERCENARY)
     }
@@ -580,8 +581,10 @@ abstract class ArtificialIntelligence(
         if (strength == 3 || strength == 4) findHexAttractiveToBaron(attackable, strength)?.let { return it }
         var result: Hex? = null
         var currMax = -1
+        val empire = game.empire
         for (h in attackable) {
-            val n = getAttackAllure(h, fraction)
+            // coalition: everyone else goes for the empire first
+            val n = getAttackAllure(h, fraction) + if (empire >= 0 && empire != fraction && h.fraction == empire) Rules.COALITION_ALLURE else 0
             if (n > currMax) {
                 currMax = n
                 result = h

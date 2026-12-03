@@ -253,6 +253,42 @@ class Game(val config: GameConfig) {
 
     // ---------------------------------------------------------------- ruleset (generic)
 
+    // ---------------------------------------------------------------- empires (new rules)
+
+    private var empireVersion = -1
+    private var landByFraction = IntArray(0)
+    private var empireId = -1
+
+    private fun updateEmpire() {
+        if (empireVersion == version && landByFraction.size == fractionsQuantity) return
+        empireVersion = version
+        val land = IntArray(fractionsQuantity)
+        for (h in field.activeHexes) if (!h.isNeutral && h.fraction in land.indices) land[h.fraction]++
+        landByFraction = land
+        val leader = land.indices.maxByOrNull { land[it] } ?: -1
+        empireId = if (config.newRules && leader >= 0 && land[leader] > Rules.EMPIRE_SHARE * field.activeHexes.size) leader else -1
+    }
+
+    /** The kingdom holding more than [Rules.EMPIRE_SHARE] of the land, or -1 (always -1 with classic rules). */
+    val empire: Int
+        get() {
+            updateEmpire()
+            return empireId
+        }
+
+    /**
+     * Gold an empire's [province] loses: hexes beyond the empire share yield [Rules.EMPIRE_EXCESS_YIELD], the loss
+     * spread over its provinces by size.
+     */
+    fun empireCut(province: Province): Int {
+        if (province.fraction != empire) return 0
+        val held = landByFraction[province.fraction]
+        val excess = held - Rules.EMPIRE_SHARE * field.activeHexes.size
+        if (excess <= 0) return 0
+        val loss = excess * (1 - Rules.EMPIRE_EXCESS_YIELD)
+        return (loss * province.hexList.size / held).toInt()
+    }
+
     fun getHexIncome(hex: Hex): Int {
         if (hex.containsTree()) return 0
         if (hex.objectInside == Obj.FARM) return 1 + if (isWinter) Rules.WINTER_FARM_INCOME else Rules.FARM_INCOME

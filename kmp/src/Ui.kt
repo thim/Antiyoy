@@ -74,6 +74,7 @@ object Str {
     const val TAP_TO_CLOSE = "Toque para fechar"
     const val HOLD_FOR_HELP = "Segure um botão para ver o que a peça faz"
     const val TREASURE = "Tesouro"
+    const val EMPIRE_NOTE = "Império: terra além de 40% rende metade"
 
     // map editor
     const val EDITOR = "Editor de mapas"

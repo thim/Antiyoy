@@ -110,6 +110,16 @@ object Rules {
     const val SEASON_LENGTH = 8
     const val WINTER_LENGTH = 2
 
+    /**
+     * New rules, against runaway leaders: a kingdom holding more than this share of the land is an empire. Its hexes
+     * beyond the share yield only [EMPIRE_EXCESS_YIELD] gold each, and the AIs gang up on it.
+     */
+    const val EMPIRE_SHARE = 0.4
+    const val EMPIRE_EXCESS_YIELD = 0.5
+
+    /** How much an empire's hex weighs more for the other AIs choosing what to attack. */
+    const val COALITION_ALLURE = 6
+
     /** Chance per round that a free coastal hex next to a palm grows one; lower on islands, where nearly all is coast. */
     const val PALM_CHANCE = 0.3
     const val ARCHIPELAGO_PALM_CHANCE = 0.1
