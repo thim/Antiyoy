@@ -71,6 +71,14 @@ class GameUnit internal constructor(currentHex: Hex, var strength: Int, val kind
         internal set
     var home: Hex? = null
         internal set
+
+    /**
+     * A boat that landed its unit where it had no land of its color around: it stays anchored next to that shore and
+     * counts as a friend for the land it touches, so the beachhead doesn't starve. It sinks when no land of its color
+     * is left next to it.
+     */
+    var anchored = false
+        internal set
     val atSea get() = !currentHex.active
 
     val fraction get() = if (currentHex.active) currentHex.fraction else seaFraction

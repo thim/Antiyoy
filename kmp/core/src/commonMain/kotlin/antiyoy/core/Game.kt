@@ -103,6 +103,8 @@ class Game(val config: GameConfig) {
     }
 
     fun notifyChanged() {
+        // a beachhead lost during a move takes its anchored boat with it
+        if (units.any { it.anchored }) sinkStrandedAnchors()
         version++
     }
 
@@ -163,7 +165,7 @@ class Game(val config: GameConfig) {
             val key = hex.index1 to hex.index2
             hex.active = key in landSet
             hex.bridge = key in bridges
-            hex.shallow = key in shallows || hex.bridge
+            hex.shallow = key in shallows
             hex.fishing = key in fishing
             hex.unit = null
             hex.objectInside = Obj.NONE
@@ -772,9 +774,35 @@ class Game(val config: GameConfig) {
         landed.turnsLeft = turns
         landed.isReadyToMove = false
         listener?.onLanding(from, target)
-        if (boat.atSea) returnHome(boat, f)
+        // alone on that shore the unit would starve: the boat anchors next to it and keeps it company
+        val anchor = if (target.numberOfFriendlyHexesNearby() == 0) anchorSpot(boat, target) else null
+        when {
+            anchor != null -> anchorBoat(boat, anchor, f)
+            boat.atSea -> returnHome(boat, f)
+        }
         notifyChanged()
         return true
+    }
+
+    /** Where the boat that landed on [target] anchors: the sea next to it, its own spot when it is there. */
+    private fun anchorSpot(boat: GameUnit, target: Hex): Hex? {
+        val water = (0 until 6).map { target.adjacent(it) }.filter { isSailable(it) && (it.unit == null || it.unit === boat) }
+        return water.firstOrNull { it === boat.currentHex } ?: water.minByOrNull { field.distance(it, boat.currentHex) }
+    }
+
+    private fun anchorBoat(boat: GameUnit, spot: Hex, fraction: Int) {
+        if (!boat.atSea) {
+            boat.home = boat.currentHex
+            boat.seaFraction = fraction
+        }
+        if (boat.currentHex !== spot) relocate(boat, spot)
+        boat.anchored = true
+        boat.isReadyToMove = false
+    }
+
+    /** True when an anchored boat of [fraction] lies next to [hex]: it keeps a lone unit there from starving. */
+    fun hasAnchoredBoatNearby(hex: Hex, fraction: Int): Boolean = (0 until 6).any { d ->
+        hex.adjacent(d).unit?.let { it.anchored && it.fraction == fraction } == true
     }
 
     /** Puts [unit] on [target] (sea included) without any of the rules of a land move. */
@@ -803,11 +831,17 @@ class Game(val config: GameConfig) {
         boat.seaFraction = -1
     }
 
+    /** Anchored boats whose beachhead is all lost (no land of their color next to them) are gone. */
+    internal fun sinkStrandedAnchors() {
+        for (u in units.filter { b -> b.anchored && (0 until 6).none { d -> b.currentHex.adjacent(d).let { it.active && it.fraction == b.fraction } } }) sinkBoat(u)
+    }
+
     /** A boat at sea is lost (its owner went broke or is gone): no grave on the water. */
     private fun sinkBoat(boat: GameUnit) {
         boat.currentHex.unit = null
         units.remove(boat)
         boat.home = null
+        boat.anchored = false
     }
 
     /** Upkeep of [province]'s boats out at sea (with their cargo); docked ones pay on their hex. */
@@ -1083,6 +1117,7 @@ class Game(val config: GameConfig) {
         }
         // boats at sea of a color that has no land left are lost
         for (u in units.filter { b -> b.atSea && provinces.none { it.fraction == b.fraction } }) sinkBoat(u)
+        sinkStrandedAnchors()
     }
 
     private fun checkForAloneUnits() {
@@ -1090,7 +1125,9 @@ class Game(val config: GameConfig) {
         while (i < units.size) {
             val u = units[i]
             // a unit cut off from its kingdom starves; boats at sea live off their province
-            if (isCurrentTurn(u.fraction) && !u.atSea && u.currentHex.numberOfFriendlyHexesNearby() == 0) {
+            if (isCurrentTurn(u.fraction) && !u.atSea && u.currentHex.numberOfFriendlyHexesNearby() == 0 &&
+                !hasAnchoredBoatNearby(u.currentHex, u.fraction)
+            ) {
                 killUnitByStarvation(u.currentHex)
                 continue
             }

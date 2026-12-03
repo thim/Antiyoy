@@ -152,6 +152,16 @@ class GameScreen(private val app: App, private val game: Game, private val edito
 
     private fun toWorldY(y: Float) = -y.toDouble()
 
+    /** Land that appeared after the start (a boat moored as land): the fixed layers are drawn again, in order. */
+    private fun rebuildStaticField() {
+        for (l in listOf(shallowLayer, hexLayer, snowLayer, fogLayer)) l.removeChildren()
+        hexImages.clear()
+        shallowImages.clear()
+        gridImages.clear()
+        fogImages.clear()
+        buildStaticField()
+    }
+
     private fun buildStaticField() {
         // hexes are created once, back to front so each side band is covered by the tile below; only textures change afterwards
         val f = game.field
@@ -197,6 +207,7 @@ class GameScreen(private val app: App, private val game: Game, private val edito
     }
 
     private fun refreshField() {
+        if (editor == null && game.field.activeHexes.any { it !in hexImages }) rebuildStaticField()
         computeFog()
         for ((hex, img) in fogImages) img.visible = !seen(hex)
         for ((hex, img) in hexImages) {
@@ -1052,6 +1063,7 @@ class GameScreen(private val app: App, private val game: Game, private val edito
         controller.tap(hex)
         boatNote = hex?.unit?.takeIf { it.kind == UnitKind.BOAT && game.isPlayerTurn() && game.isCurrentTurn(it.fraction) }?.let { b ->
             when {
+                b.anchored -> Str.BOAT_ANCHORED
                 game.isWinter -> Str.BOAT_FROZEN
                 !b.isReadyToMove -> Str.BOAT_USED
                 !b.hasCargo -> Str.BOAT_EMPTY

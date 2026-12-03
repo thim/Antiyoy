@@ -73,8 +73,10 @@ Os diretórios de distribuição são estáticos: sirva com qualquer servidor HT
   - **Barco** (15, manutenção 2): atraca ao lado de um porto. Com um soldado a bordo (que segue pagando a
     manutenção), navega até 6 casas de mar por turno e pode parar no mar entre os turnos (a província de origem
     paga; se ela falir, o barco afunda). Ao alcançar qualquer terra, de qualquer cor, o soldado desembarca atacando,
-    ou funda uma **colônia** numa ilha livre (até 10 de ouro do reino; castelo ao chegar a 2 casas com uma livre), e o
-    barco volta ao cais de onde saiu (ou a outro cais livre do reino; sem nenhum, é desmontado).
+    ou funda uma **colônia** numa ilha livre (até 10 de ouro do reino; castelo ao chegar a 2 casas com uma livre).
+    Se o soldado ficou sem vizinho da sua cor, o barco **ancora** ao lado e o sustenta (ele não morre isolado); o
+    barco ancorado some quando não sobra terra da sua cor encostada nele. Senão, o barco volta ao cais de onde saiu
+    (ou a outro cais livre do reino; sem nenhum, é desmontado).
     No inverno o mar congela: barcos não navegam (os que estão no mar esperam o degelo).
   - Ilhas neutras com **tesouro** (+20 uma vez para quem tomar), **farol** (enxerga 6 casas), **ruína** (defesa 1 para
     o dono) e **pesca** (com um porto no reino, +1 por casa de costa da ilha).

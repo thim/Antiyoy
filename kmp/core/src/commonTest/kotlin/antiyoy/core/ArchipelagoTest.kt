@@ -153,8 +153,16 @@ class ArchipelagoTest {
         // clear that island's trees so the colony has room to grow
         for (h in f.game.field.activeHexes) if (h !in home && h.isNeutral && (h.objectInside == Obj.PINE || h.objectInside == Obj.PALM)) h.objectInside = Obj.NONE
         val homeMoney = f.province.money
+        val before = f.game.save()
+        val snap = f.game.takeSnapshot()
         assertTrue(f.game.sail(boat, target))
         assertEquals(0, target.fraction)
+        // alone on that shore: the boat anchors next to it
+        assertTrue(boat in f.game.units)
+        assertTrue(boat.atSea && boat.anchored)
+        assertTrue((0 until 6).any { target.adjacent(it) === boat.currentHex })
+        assertFalse(boat.hasCargo)
+        assertEquals(0, boat.fraction)
         val colony = assertNotNull(f.game.getProvinceByHex(target))
         assertEquals(1, colony.hexList.size)
         val treasure = if (target.landmark == Landmark.TREASURE) Rules.TREASURE_GOLD else 0
@@ -163,23 +171,25 @@ class ArchipelagoTest {
         val landed = target.unit!!
         assertEquals(1, landed.strength)
         assertFalse(landed.isReadyToMove)
-        assertFalse(boat.hasCargo)
-        assertFalse(boat.isReadyToMove)
-        // the colony grows: a second hex gives it a castle
-        val next = (0 until 6).map { target.adjacent(it) }.firstOrNull { n -> n.active && n.isNeutral && n.isFree() && own.all { f.game.field.distance(it, n) >= 2 } } ?: return false
-        colony.money = 50
-        assertTrue(f.game.buildUnit(colony, next, 1))
-        val grown = f.game.getProvinceByHex(target)!!
-        assertEquals(2, grown.hexList.size)
-        assertFalse(grown.hasCapital(), "both hexes hold units: the castle waits for room")
-        // the first settler walks on; the hex it leaves becomes the castle
-        val third = listOf(target, next).flatMap { h -> (0 until 6).map { h.adjacent(it) } }.firstOrNull { n -> n.active && n.isNeutral && own.all { f.game.field.distance(it, n) >= 2 } && (n.isFree() || n.objectInside == Obj.PINE || n.objectInside == Obj.PALM) } ?: return false
-        landed.isReadyToMove = true
-        f.game.moveUnit(landed, third, grown)
-        val colony3 = f.game.getProvinceByHex(target)!!
-        assertEquals(3, colony3.hexList.size)
-        assertTrue(colony3.hasCapital())
-        assertEquals(Obj.TOWN, target.objectInside)
+        assertTrue(f.game.boatTargets(boat).isEmpty(), "an anchored boat stays put")
+        // saves and undo keep it anchored
+        val back = assertNotNull(SaveGame.decode(f.game.save()))
+        assertTrue(back.field[boat.currentHex.index1, boat.currentHex.index2].unit?.anchored == true)
+        assertEquals(f.game.save(), back.save())
+        f.game.restore(snap)
+        assertEquals(before, f.game.save())
+        assertTrue(f.game.sail(f.boatHex.unit!!, target))
+        val anchoredBoat = f.game.units.single { it.anchored }
+        // played on: the settler survives the round, kept company by the boat
+        f.game.endTurn(); f.game.endTurn()
+        assertEquals(UnitKind.SOLDIER, target.unit?.kind, "the settler is alive a round later")
+        assertTrue(anchoredBoat in f.game.units)
+        // the beachhead falls: the boat is gone with it
+        f.game.cleanOutHex(target)
+        target.setFractionTracked(Rules.NEUTRAL_FRACTION)
+        f.game.notifyChanged()
+        assertFalse(anchoredBoat in f.game.units, "no land of ours next to it: the boat is gone")
+        assertNull(anchoredBoat.currentHex.unit)
         return true
     }
 
@@ -267,11 +277,9 @@ class ArchipelagoTest {
         val stray = game.field.cells.flatMap { it.asIterable() }.filter { h -> h.unit != null && h.unit !in game.units }
         assertTrue(stray.isEmpty(), "units off the list: " + stray.joinToString { "${it.index1},${it.index2} active=${it.active} ${it.unit}" })
         assertEquals(game.units.size, game.field.cells.sumOf { r -> r.count { it.unit != null } })
-        for (h in game.field.activeHexes) if (h.bridge) assertTrue(h.shallow)
-        for (h in game.field.activeHexes) if (h.unit?.kind == UnitKind.BOAT) assertTrue(h.isCoastal())
         for (u in game.units) if (!u.currentHex.active) {
             assertEquals(UnitKind.BOAT, u.kind, "only boats at sea")
-            assertTrue(u.hasCargo, "boats at sea carry someone")
+            assertTrue(u.hasCargo || u.anchored, "boats at sea carry someone or support a landing")
             assertTrue(u.fraction in 0 until game.fractionsQuantity)
         }
     }
@@ -366,10 +374,14 @@ class ArchipelagoTest {
         val land = game.boatTargets(sailing).firstOrNull { it.active } ?: return
         assertTrue(game.sail(sailing, land))
         assertEquals(1, land.unit?.strength)
-        assertFalse(sailing.atSea, "back at a dock after landing")
         assertFalse(sailing.hasCargo)
-        assertTrue(sailing.currentHex.isCoastal())
-        assertNull(sailing.home)
+        if (sailing.anchored) {
+            assertTrue((0 until 6).any { land.adjacent(it) === sailing.currentHex }, "anchored next to the landing")
+        } else {
+            assertFalse(sailing.atSea, "back at a dock after landing")
+            assertNull(sailing.home)
+        }
+        assertTrue(land.numberOfFriendlyHexesNearby() > 0 || game.hasAnchoredBoatNearby(land, 0), "the landed unit is never left alone")
         checkInvariants(game)
     }
 

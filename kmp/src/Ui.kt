@@ -19,6 +19,7 @@ object Str {
     const val BOAT_EMPTY = "Barco vazio: toque num soldado e depois no barco"
     const val BOAT_SAIL = "Toque no mar ou numa costa destacada"
     const val BOAT_USED = "O barco já navegou neste turno"
+    const val BOAT_ANCHORED = "Barco ancorado: sustenta o desembarque"
     const val BOAT_FROZEN = "Inverno: o mar congelou, o barco não sai"
     const val BOAT_NOWHERE = "Nenhum mar livre ou costa ao alcance"
     const val TURN = "Turno"
