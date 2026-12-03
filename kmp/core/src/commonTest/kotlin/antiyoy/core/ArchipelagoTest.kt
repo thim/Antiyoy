@@ -184,6 +184,7 @@ class ArchipelagoTest {
         f.game.endTurn(); f.game.endTurn()
         assertEquals(UnitKind.SOLDIER, target.unit?.kind, "the settler is alive a round later")
         assertTrue(anchoredBoat in f.game.units)
+        assertFalse(anchoredBoat.isReadyToMove, "an anchored boat is never ready")
         // the beachhead falls: the boat is gone with it
         f.game.cleanOutHex(target)
         target.setFractionTracked(Rules.NEUTRAL_FRACTION)

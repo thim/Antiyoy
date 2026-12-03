@@ -998,7 +998,8 @@ class Game(val config: GameConfig) {
     // ---------------------------------------------------------------- turns
 
     private fun prepareCertainUnitsToMove() {
-        for (u in units) if (isCurrentTurn(u.fraction)) u.isReadyToMove = true
+        // an anchored boat has nothing left to do: it never gets ready (nor pulses on screen)
+        for (u in units) if (isCurrentTurn(u.fraction) && !u.anchored) u.isReadyToMove = true
     }
 
     private fun nextTurnIndex(current: Int): Int {
