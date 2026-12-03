@@ -70,10 +70,12 @@ Os diretórios de distribuição são estáticos: sirva com qualquer servidor HT
   Ilhas vizinhas a até 4 casas são ligadas por **rasos** (água clara). Peças navais, só nesse modo:
   - **Ponte** (20): vira um raso vizinho em terra sua; soldados passam a pé.
   - **Porto** (15, manutenção 1): numa casa da costa; enxerga 3 casas.
-  - **Barco** (15, manutenção 2): atraca ao lado de um porto e não sai do lugar. Um soldado embarca (segue pagando a
-    manutenção dele) e, no turno, o barco o leva por até 6 casas de mar: ele desembarca atacando, ou funda uma
-    **colônia** numa ilha livre, que recebe até 10 de ouro do reino e ganha castelo ao chegar a 2 casas com uma livre.
-    No inverno o mar congela e os barcos ficam no porto.
+  - **Barco** (15, manutenção 2): atraca ao lado de um porto. Com um soldado a bordo (que segue pagando a
+    manutenção), navega até 6 casas de mar por turno e pode parar no mar entre os turnos (a província de origem
+    paga; se ela falir, o barco afunda). Ao alcançar qualquer terra, de qualquer cor, o soldado desembarca atacando,
+    ou funda uma **colônia** numa ilha livre (até 10 de ouro do reino; castelo ao chegar a 2 casas com uma livre), e o
+    barco volta ao cais de onde saiu (ou a outro cais livre do reino; sem nenhum, é desmontado).
+    No inverno o mar congela: barcos não navegam (os que estão no mar esperam o degelo).
   - Ilhas neutras com **tesouro** (+20 uma vez para quem tomar), **farol** (enxerga 6 casas), **ruína** (defesa 1 para
     o dono) e **pesca** (com um porto no reino, +1 por casa de costa da ilha).
   Como quase tudo é costa, as palmeiras se espalham com 10% de chance por rodada (30% no continente), e uma ilha com

@@ -46,7 +46,7 @@ class Province internal constructor(private val game: Game, hexes: List<Hex>) {
             return hexList.count { it.fishing && it.isCoastal() && !it.containsTree() } * Rules.FISH_INCOME
         }
 
-    val taxes: Int get() = hexList.sumOf { game.getHexTax(it) }
+    val taxes: Int get() = hexList.sumOf { game.getHexTax(it) } + game.seaUpkeep(this)
 
     fun countObjects(objType: Int) = hexList.count { it.objectInside == objType }
 

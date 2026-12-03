@@ -434,7 +434,11 @@ class GameScreen(private val app: App, private val game: Game, private val edito
                 if (hex in inZone) continue
                 hexOverlay(hex, Colors.BLACK, 0.45)
             }
-            for (hex in zone) if (!hex.sameFraction(game.turn)) hexOverlay(hex, Colors.WHITE, 0.18)
+            for (hex in zone) when {
+                // sea a boat can sail to: light enough to read on the blue
+                !hex.active -> hexOverlay(hex, RGBA(0xd8, 0xf2, 0xff), if (hex.shallow) 0.45 else 0.32)
+                !hex.sameFraction(game.turn) -> hexOverlay(hex, Colors.WHITE, 0.18)
+            }
         }
         for (hex in controller.selectedHexes) hexOverlay(hex, Colors.WHITE, 0.28)
         controller.selectedUnit?.let { hexOverlay(it.currentHex, Colors.YELLOW, 0.35) }

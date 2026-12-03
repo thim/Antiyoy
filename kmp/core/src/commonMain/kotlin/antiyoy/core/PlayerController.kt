@@ -78,6 +78,23 @@ class PlayerController(val game: Game) {
     fun tap(hex: Hex?) {
         if (!isActive) return
         val bridging = buildAction == BuildAction.BRIDGE && hex != null && hex.shallow && !hex.active
+        // the sea: a boat of ours out there, or where the selected boat can sail
+        if (hex != null && !hex.active && !bridging) {
+            val sel = selectedUnit
+            if (sel != null && sel.kind == UnitKind.BOAT && hex.inMoveZone) {
+                applyUnitMove(sel, hex)
+                changed()
+                return
+            }
+            val boat = hex.unit
+            deselectAll()
+            if (boat != null && boat.kind == UnitKind.BOAT && game.isCurrentTurn(boat.fraction)) {
+                game.boatProvince(boat)?.let { p -> applyProvinceSelection(p.hexList.first()) }
+                if (boat.isReadyToMove) selectUnit(boat)
+            }
+            changed()
+            return
+        }
         if (hex == null || (!hex.active && !bridging)) {
             deselectAll()
             return

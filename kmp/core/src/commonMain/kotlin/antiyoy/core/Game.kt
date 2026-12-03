@@ -663,7 +663,7 @@ class Game(val config: GameConfig) {
     /** [unit] boards the empty boat on [boatHex] (uses up its move). */
     fun canEmbark(unit: GameUnit, boatHex: Hex): Boolean {
         val boat = boatHex.unit ?: return false
-        return boat.kind == UnitKind.BOAT && !boat.hasCargo && unit.kind != UnitKind.BOAT && unit.isReadyToMove &&
+        return boat.kind == UnitKind.BOAT && !boat.atSea && !boat.hasCargo && unit.kind != UnitKind.BOAT && unit.isReadyToMove &&
             boat.fraction == unit.fraction && unit.currentHex !== boatHex
     }
 
@@ -681,27 +681,37 @@ class Game(val config: GameConfig) {
         return true
     }
 
-    /** Land hexes the loaded [boat] can reach: coasts next to water up to [Rules.BOAT_RANGE] hexes away. */
+    /** Sea the boats can sail: open water (shallows too) inside the map's area. */
+    private fun isSailable(hex: Hex) = !hex.isNullHex && !hex.active && isEditable(hex)
+
+    /**
+     * Where the loaded [boat] can go this turn: sea hexes up to [Rules.BOAT_RANGE] away (it stays there), and land next
+     * to that sea where its unit can step ashore. Nothing in winter: the sea is frozen.
+     */
     fun boatTargets(boat: GameUnit): List<Hex> {
         if (boat.kind != UnitKind.BOAT || !boat.hasCargo || !boat.isReadyToMove || !isCurrentTurn(boat.fraction)) return emptyList()
-        if (isWinter) return emptyList() // the sea freezes: boats stay in port
+        if (isWinter) return emptyList()
         val start = boat.currentHex
         val depth = HashMap<Hex, Int>()
         val queue = ArrayDeque<Hex>()
-        for (d in 0 until 6) {
+        if (boat.atSea) {
+            depth[start] = 0
+            queue.add(start)
+        } else for (d in 0 until 6) {
             val n = start.adjacent(d)
-            if (!n.active && !n.isNullHex) { depth[n] = 1; queue.add(n) }
+            if (isSailable(n) && n.unit == null) { depth[n] = 1; queue.add(n) }
         }
         val result = LinkedHashSet<Hex>()
         while (queue.isNotEmpty()) {
             val w = queue.removeFirst()
             val k = depth.getValue(w)
+            if (w !== start) result.add(w)
             for (d in 0 until 6) {
                 val n = w.adjacent(d)
                 if (n.isNullHex) continue
                 if (n.active) {
                     if (n !== start && canLand(boat, n)) result.add(n)
-                } else if (k < Rules.BOAT_RANGE && n !in depth) {
+                } else if (k < Rules.BOAT_RANGE && n !in depth && isSailable(n) && n.unit == null) {
                     depth[n] = k + 1
                     queue.add(n)
                 }
@@ -717,15 +727,29 @@ class Game(val config: GameConfig) {
         return canUnitAttackHex(boat.cargoStrength, target)
     }
 
+    /** The province paying for [boat]: the one its dock belongs to (the dock it left from, when at sea). */
+    fun boatProvince(boat: GameUnit): Province? = getProvinceByHex(boat.home ?: boat.currentHex)
+
     /**
-     * The boat lands its cargo on [target]: on its own free land it just steps ashore; elsewhere it attacks. Land
-     * taken far from any province of its color becomes a colony with [Rules.COLONY_MONEY] gold from the boat's
-     * province. Uses up the boat's turn; the landed unit waits a turn.
+     * Moves [boat] to [target]. Sea: it sails there and waits for the next turn. Land: its unit steps ashore (on own free
+     * land) or attacks; land taken far from any province of its color becomes a colony with [Rules.COLONY_MONEY] gold
+     * from the boat's province. Then the boat sails back to its dock. Uses up the boat's turn; the landed unit waits a turn.
      */
     fun sail(boat: GameUnit, target: Hex): Boolean {
         if (target !in boatTargets(boat)) return false
         val f = boat.fraction
-        val home = getProvinceByHex(boat.currentHex)
+        val from = boat.currentHex
+        if (!target.active) {
+            if (!boat.atSea) {
+                boat.home = from
+                boat.seaFraction = f
+            }
+            relocate(boat, target)
+            boat.isReadyToMove = false
+            notifyChanged()
+            return true
+        }
+        val home = boatProvince(boat)
         val kind = boat.cargoKind!!
         val strength = boat.cargoStrength
         val turns = boat.cargoTurns
@@ -747,10 +771,48 @@ class Game(val config: GameConfig) {
         val landed = spawnUnitOnHex(target, strength, kind)
         landed.turnsLeft = turns
         landed.isReadyToMove = false
-        listener?.onLanding(boat.currentHex, target)
+        listener?.onLanding(from, target)
+        if (boat.atSea) returnHome(boat, f)
         notifyChanged()
         return true
     }
+
+    /** Puts [unit] on [target] (sea included) without any of the rules of a land move. */
+    private fun relocate(unit: GameUnit, target: Hex) {
+        unit.currentHex.unit = null
+        unit.lastHex = unit.currentHex
+        unit.currentHex = target
+        target.unit = unit
+        unit.moveCounter++
+    }
+
+    /**
+     * After landing, the boat goes back to the dock it left from; if that one is taken or lost, to any free dock of its
+     * color. With none, it is taken apart.
+     */
+    private fun returnHome(boat: GameUnit, fraction: Int) {
+        fun isDock(h: Hex) = h.active && h.fraction == fraction && h.isFree() && h.isCoastal() &&
+            (0 until 6).any { d -> h.adjacent(d).let { it.objectInside == Obj.PORT && it.fraction == fraction } }
+        val dock = boat.home?.takeIf { isDock(it) } ?: field.activeHexes.firstOrNull { isDock(it) }
+        if (dock == null) {
+            sinkBoat(boat)
+            return
+        }
+        relocate(boat, dock)
+        boat.home = null
+        boat.seaFraction = -1
+    }
+
+    /** A boat at sea is lost (its owner went broke or is gone): no grave on the water. */
+    private fun sinkBoat(boat: GameUnit) {
+        boat.currentHex.unit = null
+        units.remove(boat)
+        boat.home = null
+    }
+
+    /** Upkeep of [province]'s boats out at sea (with their cargo); docked ones pay on their hex. */
+    internal fun seaUpkeep(province: Province): Int = units.filter { it.atSea && it.home?.let { h -> province.containsHex(h) } == true }
+        .sumOf { unitTax(it.kind, it.strength) + (it.cargoKind?.let { k -> unitTax(k, it.cargoStrength) } ?: 0) }
 
     /** Archers are bought only inside the province, on a hex without a unit or building. */
     fun buildArcher(province: Province, hex: Hex) = buildUnit(province, hex, 1, UnitKind.ARCHER)
@@ -1016,15 +1078,19 @@ class Game(val config: GameConfig) {
         for (p in provinces) {
             if (!isCurrentTurn(p.fraction) || p.money >= 0) continue
             p.money = 0
+            for (u in units.filter { it.atSea && it.home?.let { h -> p.containsHex(h) } == true }) sinkBoat(u)
             for (h in p.hexList) if (h.containsUnit()) killUnitByStarvation(h)
         }
+        // boats at sea of a color that has no land left are lost
+        for (u in units.filter { b -> b.atSea && provinces.none { it.fraction == b.fraction } }) sinkBoat(u)
     }
 
     private fun checkForAloneUnits() {
         var i = 0
         while (i < units.size) {
             val u = units[i]
-            if (isCurrentTurn(u.fraction) && u.currentHex.numberOfFriendlyHexesNearby() == 0) {
+            // a unit cut off from its kingdom starves; boats at sea live off their province
+            if (isCurrentTurn(u.fraction) && !u.atSea && u.currentHex.numberOfFriendlyHexesNearby() == 0) {
                 killUnitByStarvation(u.currentHex)
                 continue
             }

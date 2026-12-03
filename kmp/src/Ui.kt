@@ -17,10 +17,10 @@ object Str {
     const val SPECTATE = "só IA"
     const val TAP_PROVINCE = "Toque numa província sua"
     const val BOAT_EMPTY = "Barco vazio: toque num soldado e depois no barco"
-    const val BOAT_SAIL = "Toque numa costa destacada para desembarcar"
+    const val BOAT_SAIL = "Toque no mar ou numa costa destacada"
     const val BOAT_USED = "O barco já navegou neste turno"
     const val BOAT_FROZEN = "Inverno: o mar congelou, o barco não sai"
-    const val BOAT_NOWHERE = "Nenhuma costa a até 6 casas de mar"
+    const val BOAT_NOWHERE = "Nenhum mar livre ou costa ao alcance"
     const val TURN = "Turno"
     const val VICTORY = "Vitória!"
     const val DEFEAT = "Derrota"
@@ -126,7 +126,7 @@ object Str {
         antiyoy.core.BuildAction.TREE -> "Árvore" to "Planta uma árvore."
         antiyoy.core.BuildAction.PORT -> "Porto" to "Constrói-se numa casa da costa. Permite ter barcos ao lado dele, enxerga 3 casas e faz a costa de pesca render +1 por casa."
         antiyoy.core.BuildAction.BRIDGE -> "Ponte" to "Transforma um raso (água clara) vizinho em terra sua. Liga ilhas próximas: soldados passam a pé."
-        antiyoy.core.BuildAction.BOAT -> "Barco" to "Fica atracado ao lado de um porto. Um soldado embarca nele e, no turno, o barco o leva por até 6 casas de mar e o desembarca: atacando, ou fundando uma colônia numa ilha livre. Não navega no inverno."
+        antiyoy.core.BuildAction.BOAT -> "Barco" to "Fica atracado ao lado de um porto. Com um soldado a bordo, navega até 6 casas de mar por turno e pode parar no mar. Ao chegar em qualquer terra, o soldado desembarca (atacando, ou fundando uma colônia numa ilha livre) e o barco volta ao porto. Não navega no inverno."
     }
 
     /** Greedy word wrap for a monospace-ish estimate of [maxChars] per line. */

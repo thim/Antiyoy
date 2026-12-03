@@ -30,8 +30,9 @@ enum class UnitKind(val canConquer: Boolean, val canMerge: Boolean, val moveLimi
     SHIELD(canConquer = false, canMerge = false, moveLimit = Rules.UNIT_MOVE_LIMIT),
 
     /**
-     * Archipelago: strength 0, docked on the coast next to a port; never walks. Carries one unit across up to
-     * [Rules.BOAT_RANGE] water hexes and lands it on a coast (attacking or founding a colony).
+     * Archipelago: strength 0, docked on the coast next to a port; never walks on land. Loaded with one unit, it sails
+     * up to [Rules.BOAT_RANGE] sea hexes a turn and may stay at sea between turns. On touching any land it lands the
+     * unit there (attacking or founding a colony) and goes back to its dock.
      */
     BOAT(canConquer = false, canMerge = false, moveLimit = 0),
 }
@@ -65,7 +66,14 @@ class GameUnit internal constructor(currentHex: Hex, var strength: Int, val kind
     var moveCounter = 0
         internal set
 
-    val fraction get() = currentHex.fraction
+    /** Boats at sea: the color they sail for (the sea has none) and the dock they left from. */
+    var seaFraction = -1
+        internal set
+    var home: Hex? = null
+        internal set
+    val atSea get() = !currentHex.active
+
+    val fraction get() = if (currentHex.active) currentHex.fraction else seaFraction
 
     override fun toString() = "[Unit: ${currentHex.index1} ${currentHex.index2} $kind $strength $isReadyToMove]"
 }

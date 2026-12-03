@@ -146,20 +146,33 @@ abstract class ArtificialIntelligence(
         }
     }
 
-    /** Idle soldiers board empty boats; loaded boats sail to the best landing. */
+    /**
+     * Idle soldiers board empty docked boats. A loaded boat lands on the best coast in reach; with none worth it, it sails
+     * toward the nearest land worth taking and waits at sea.
+     */
     private fun useBoats() {
         val boats = game.units.filter { it.fraction == fraction && it.kind == UnitKind.BOAT && it.isReadyToMove }
         for (boat in boats) {
             val b = boat.currentHex
-            if (!boat.hasCargo) {
+            if (!boat.hasCargo && !boat.atSea) {
                 val passenger = (0 until 6).map { b.adjacent(it).unit }
                     .filterNotNull().filter { it.canConquer && it.kind != UnitKind.SCOUT && game.canEmbark(it, b) }
                     .maxByOrNull { it.strength } ?: continue
                 game.embark(passenger, b)
             }
-            val target = game.boatTargets(boat).maxByOrNull { landingValue(it) } ?: continue
-            if (landingValue(target) <= 0) continue
-            game.sail(boat, target)
+            val targets = game.boatTargets(boat)
+            if (targets.isEmpty()) continue
+            val landing = targets.filter { it.active }.maxByOrNull { landingValue(it) }
+            if (landing != null && landingValue(landing) > 1) {
+                game.sail(boat, landing)
+                continue
+            }
+            // nothing to land on here: head for the nearest land worth taking
+            val goal = game.field.activeHexes.filter { !it.sameFraction(fraction) && landingValue(it) >= 10 }
+                .minByOrNull { game.field.distance(b, it) } ?: continue
+            val step = targets.filter { !it.active }.minByOrNull { game.field.distance(it, goal) } ?: continue
+            if (game.field.distance(step, goal) < game.field.distance(b, goal)) game.sail(boat, step)
+            else if (landing != null && landingValue(landing) > 0) game.sail(boat, landing)
         }
     }
 

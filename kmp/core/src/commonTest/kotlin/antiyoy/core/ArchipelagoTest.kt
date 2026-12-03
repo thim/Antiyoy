@@ -188,7 +188,7 @@ class ArchipelagoTest {
         val f = fleet()
         val boat = f.boatHex.unit!!
         f.game.embark(f.peasant, f.boatHex)
-        val t = f.game.boatTargets(boat).firstOrNull() ?: return
+        val t = f.game.boatTargets(boat).firstOrNull { it.active } ?: return
         t.landmark = Landmark.TREASURE
         var paid = 0
         f.game.listener = object : GameListener { override fun onTreasureFound(hex: Hex, amount: Int) { paid += amount } }
@@ -264,9 +264,16 @@ class ArchipelagoTest {
             assertTrue(p.countObjects(Obj.TOWN) <= 1)
         }
         for (u in game.units) assertTrue(u.currentHex.unit === u, "unit not on its hex")
-        assertEquals(game.units.size, game.field.activeHexes.count { it.unit != null })
+        val stray = game.field.cells.flatMap { it.asIterable() }.filter { h -> h.unit != null && h.unit !in game.units }
+        assertTrue(stray.isEmpty(), "units off the list: " + stray.joinToString { "${it.index1},${it.index2} active=${it.active} ${it.unit}" })
+        assertEquals(game.units.size, game.field.cells.sumOf { r -> r.count { it.unit != null } })
         for (h in game.field.activeHexes) if (h.bridge) assertTrue(h.shallow)
         for (h in game.field.activeHexes) if (h.unit?.kind == UnitKind.BOAT) assertTrue(h.isCoastal())
+        for (u in game.units) if (!u.currentHex.active) {
+            assertEquals(UnitKind.BOAT, u.kind, "only boats at sea")
+            assertTrue(u.hasCargo, "boats at sea carry someone")
+            assertTrue(u.fraction in 0 until game.fractionsQuantity)
+        }
     }
 
     @Test
@@ -312,5 +319,91 @@ class ArchipelagoTest {
                 assertTrue(share <= 0.5, "island of ${island.size} hexes is ${(share * 100).toInt()}% forest (seed $seed)")
             }
         }
+    }
+
+    @Test
+    fun boatSailsTheSeaAndComesBack() {
+        val f = fleet()
+        val game = f.game
+        val boat = f.boatHex.unit!!
+        val dock = f.boatHex
+        game.embark(f.peasant, dock)
+        val sea = game.boatTargets(boat).filter { !it.active }
+        assertTrue(sea.isNotEmpty(), "open sea is a destination")
+        assertTrue(sea.all { game.field.distance(dock, it) <= Rules.BOAT_RANGE })
+        // sail as far as possible and wait there
+        val far = sea.maxBy { game.field.distance(dock, it) }
+        val before = game.takeSnapshot()
+        assertTrue(game.sail(boat, far))
+        assertTrue(boat.atSea)
+        assertEquals(0, boat.fraction, "keeps its color at sea")
+        assertEquals(dock, boat.home)
+        assertNull(dock.unit)
+        assertFalse(boat.isReadyToMove)
+        assertTrue(game.boatTargets(boat).isEmpty(), "one voyage a turn")
+        // the home province still pays for boat and passenger
+        val p = game.boatProvince(boat)!!
+        assertEquals(Rules.TAX_BOAT + Rules.TAX_UNIT[1], game.seaUpkeep(p))
+        // save and undo keep it at sea
+        val back = assertNotNull(SaveGame.decode(game.save()))
+        val b2 = back.field[far.index1, far.index2].unit
+        assertNotNull(b2)
+        assertTrue(b2.atSea && b2.hasCargo)
+        assertEquals(0, b2.fraction)
+        assertEquals(dock.index1, b2.home?.index1)
+        assertEquals(game.save(), back.save())
+        val after = game.takeSnapshot()
+        game.restore(before)
+        assertEquals(boat.kind, dock.unit?.kind)
+        assertNull(far.unit)
+        game.restore(after)
+        val sailing = far.unit!!
+        // next own turn: on to land, any land in reach
+        game.endTurn(); game.endTurn()
+        if (game.isWinter) return
+        assertTrue(sailing.isReadyToMove)
+        checkInvariants(game)
+        val land = game.boatTargets(sailing).firstOrNull { it.active } ?: return
+        assertTrue(game.sail(sailing, land))
+        assertEquals(1, land.unit?.strength)
+        assertFalse(sailing.atSea, "back at a dock after landing")
+        assertFalse(sailing.hasCargo)
+        assertTrue(sailing.currentHex.isCoastal())
+        assertNull(sailing.home)
+        checkInvariants(game)
+    }
+
+    @Test
+    fun brokeKingdomsLoseTheirBoatsAtSea() {
+        val f = fleet()
+        val boat = f.boatHex.unit!!
+        f.game.embark(f.peasant, f.boatHex)
+        val sea = f.game.boatTargets(boat).first { !it.active }
+        f.game.sail(boat, sea)
+        f.game.boatProvince(boat)!!.money = -100
+        // the turn comes back to kingdom 0 with no money: everything starves, the boat sinks
+        f.game.endTurn(); f.game.endTurn()
+        assertFalse(boat in f.game.units)
+        assertNull(sea.unit)
+    }
+
+    @Test
+    fun tapsSailABoat() {
+        val f = fleet()
+        val pc = PlayerController(f.game)
+        f.game.embark(f.peasant, f.boatHex)
+        val boat = f.boatHex.unit!!
+        pc.tap(f.boatHex)
+        assertEquals(boat, pc.selectedUnit, "one tap picks the boat")
+        val sea = pc.moveZone.first { !it.active }
+        assertTrue(sea.inMoveZone)
+        pc.tap(sea)
+        assertEquals(sea, boat.currentHex, "tapping highlighted sea sails there")
+        assertNull(pc.selectedUnit)
+        // the boat out at sea can be tapped (not ready until the next turn)
+        pc.tap(sea)
+        assertNotNull(pc.selectedProvince, "tapping it shows its home province")
+        pc.undo()
+        assertEquals(UnitKind.BOAT, f.boatHex.unit?.kind, "undo brings it back to the dock")
     }
 }

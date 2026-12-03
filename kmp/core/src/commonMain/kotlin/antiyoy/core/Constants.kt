@@ -86,6 +86,7 @@ object Rules {
     const val SHIELD_STRENGTH = 1
 
     /** Archipelago: boats sail this many water hexes; shallows are water runs this short between islands. */
+    /** Sea hexes a boat sails per turn. */
     const val BOAT_RANGE = 6
     const val MAX_SHALLOW_LENGTH = 4
 

@@ -30,7 +30,7 @@ object Fog {
  * owns nothing, all the land.
  */
 fun Game.visibleHexes(viewer: Int): Set<Hex> {
-    val own = field.activeHexes.filter { it.fraction == viewer }
+    val own = field.activeHexes.filter { it.fraction == viewer } + units.filter { it.atSea && it.fraction == viewer }.map { it.currentHex }
     if (!config.fogOfWar || own.isEmpty()) return field.activeHexes.toHashSet()
     val seen = HashSet<Hex>()
     for (h in own) {

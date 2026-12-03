@@ -6,7 +6,14 @@ class Snapshot private constructor(
     private val turnsMade: Int,
     private val hexStates: List<HexState>,
     private val provinceStates: List<ProvinceState>,
+    private val seaBoats: List<SeaBoat> = emptyList(),
 ) {
+    /** A boat out at sea (the sea is not among the hexes above). */
+    private class SeaBoat(
+        val i: Int, val j: Int, val fraction: Int, val strength: Int, val ready: Boolean,
+        val cargoKind: Int, val cargoStrength: Int, val cargoTurns: Int, val homeI: Int, val homeJ: Int,
+    )
+
     private class HexState(
         val i: Int, val j: Int, val fraction: Int, val obj: Int,
         val hasUnit: Boolean, val unitStrength: Int, val unitReady: Boolean, val blockTree: Boolean, val unitKind: UnitKind, val turnsLeft: Int,
@@ -18,6 +25,7 @@ class Snapshot private constructor(
 
     internal fun restore(game: Game) {
         val field = game.field
+        for (u in game.units) if (u.atSea) u.currentHex.unit = null
         game.units.clear()
         // bridges built after this snapshot go back to being shallows; the ones it has are rebuilt
         val bridges = hexStates.filter { it.bridge }.map { it.i to it.j }.toHashSet()
@@ -36,6 +44,19 @@ class Snapshot private constructor(
                     u.cargoKind = UnitKind.entries[s.cargoKind]
                     u.cargoStrength = s.cargoStrength
                     u.cargoTurns = s.cargoTurns
+                }
+            }
+        }
+        for (b in seaBoats) {
+            val hex = field[b.i, b.j]
+            game.putUnit(hex, b.strength, b.ready, UnitKind.BOAT)
+            hex.unit?.let { u ->
+                u.seaFraction = b.fraction
+                u.home = field.getHex(b.homeI, b.homeJ)
+                if (b.cargoKind >= 0) {
+                    u.cargoKind = UnitKind.entries[b.cargoKind]
+                    u.cargoStrength = b.cargoStrength
+                    u.cargoTurns = b.cargoTurns
                 }
             }
         }
@@ -68,6 +89,12 @@ class Snapshot private constructor(
         }
         append('\n')
         provinceStates.joinTo(this, "|") { p -> "${p.money}:" + p.hexes.joinToString(",") { "${it.first}.${it.second}" } }
+        if (seaBoats.isNotEmpty()) {
+            append('\n')
+            seaBoats.joinTo(this, ";") {
+                listOf(it.i, it.j, it.fraction, it.strength, if (it.ready) 1 else 0, it.cargoKind, it.cargoStrength, it.cargoTurns, it.homeI, it.homeJ).joinToString(",")
+            }
+        }
     }
 
     companion object {
@@ -84,7 +111,11 @@ class Snapshot private constructor(
                 val (money, list) = p.split(':', limit = 2)
                 ProvinceState(list.split(',').map { c -> c.split('.').let { it[0].toInt() to it[1].toInt() } }, money.toInt())
             }
-            return Snapshot(turn, made, hexes, provinces)
+            val sea = lines.getOrElse(3) { "" }.split(';').filter { it.isNotBlank() }.map { e ->
+                val v = e.split(',').map { it.toInt() }
+                SeaBoat(v[0], v[1], v[2], v[3], v[4] == 1, v[5], v[6], v[7], v[8], v[9])
+            }
+            return Snapshot(turn, made, hexes, provinces, sea)
         }
 
         internal fun capture(game: Game): Snapshot {
@@ -99,7 +130,11 @@ class Snapshot private constructor(
             val provinces = game.provinces.map { p ->
                 ProvinceState(p.hexList.map { it.index1 to it.index2 }, p.money)
             }
-            return Snapshot(game.turn, game.turnsMade, hexes, provinces)
+            val sea = game.units.filter { it.atSea }.map { u ->
+                SeaBoat(u.currentHex.index1, u.currentHex.index2, u.fraction, u.strength, u.isReadyToMove,
+                    u.cargoKind?.ordinal ?: -1, u.cargoStrength, u.cargoTurns, u.home?.index1 ?: -1, u.home?.index2 ?: -1)
+            }
+            return Snapshot(game.turn, game.turnsMade, hexes, provinces, sea)
         }
     }
 }
