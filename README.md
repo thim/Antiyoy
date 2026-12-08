@@ -9,6 +9,13 @@ Features:
 - Smooth animations and good optimization
 - Easy tutorial
 
+# Kotlin Multiplatform port
+The `kmp/` folder holds a port of the game to Kotlin Multiplatform with [KorGE](https://korge.org), playable in the
+browser (JS and WebAssembly) and on desktop (JVM). Besides the original rules it adds new pieces and rules, an
+archipelago mode with ports and boats, fog of war over land and sea, and a map editor; all of it can be switched off
+in the menu to play the classic game. See [kmp/README.md](kmp/README.md) (in Brazilian Portuguese) for how to build
+and run it and for the full list of changes.
+
 # What is this
 This repository contains source code of antiyoy. You are free to download, modify and run it. This is non-commercial project, so commercial use is forbidden.
 
