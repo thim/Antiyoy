@@ -42,6 +42,22 @@ reinos), `MapEditor.kt` (editor), `ai/DefensePlanner.kt` (defesa da IA com as pe
 Os diretórios de distribuição são estáticos: sirva com qualquer servidor HTTP
 (ex.: `python3 -m http.server` dentro da pasta).
 
+## Deploy no Cloudflare Pages
+
+O `Makefile` compila, prepara a pasta estática (sem os source maps) e publica com o `wrangler`:
+
+```bash
+make project               # uma vez: cria o projeto "antiyoy" no Cloudflare Pages
+make deploy                # testes + build JS + publica em produção
+make deploy TARGET=wasm    # o mesmo com a versão WebAssembly
+make preview               # publica uma prévia, com URL própria, sem mexer em produção
+make serve                 # serve localmente exatamente o que seria publicado
+```
+
+Antes, autentique o `wrangler` com `npx wrangler login`, ou defina `CLOUDFLARE_API_TOKEN` (permissão
+"Cloudflare Pages: Edit") e `CLOUDFLARE_ACCOUNT_ID`. O nome do projeto e o branch de produção mudam com
+`PROJECT=...` e `BRANCH=...`.
+
 ## Entrada (toque e mouse)
 
 `src/PointerInput.kt` lê os eventos brutos de toque e mouse no stage e faz hit-test, tolerância de toque, arrastar e
